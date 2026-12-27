@@ -26,6 +26,16 @@ public class Messages extends NLS
     public static String ApiAccessDialogMsg;
     public static String ApiAccessDialogTitle;
     public static String ApiAccessMsgNoFilesEnabled;
+    public static String AssistantReviewChatGPT;
+    public static String AssistantReviewClaude;
+    public static String AssistantReviewCopied;
+    public static String AssistantReviewCopyError;
+    public static String AssistantReviewDelta;
+    public static String AssistantReviewEmpty;
+    public static String AssistantReviewHint;
+    public static String AssistantReviewPrompt;
+    public static String AssistantReviewScalable;
+    public static String AssistantReviewTitle;
     public static String AttributeSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings_LimitExceededNegatively;

@@ -74,6 +74,8 @@ final class IBOptionDialog extends Dialog
             target.select(ids.indexOf(selected));
         target.addListener(SWT.Selection, e -> {
             selected = ids.get(target.getSelectionIndex());
+            token.setText(""); //$NON-NLS-1$
+            query.setText(configuredQuery(selected));
             validate();
         });
 
@@ -87,6 +89,7 @@ final class IBOptionDialog extends Dialog
 
         new Label(body, SWT.NONE).setText(Messages.DerivativeIBQuery);
         query = new Text(body, SWT.BORDER);
+        query.setText(configuredQuery(selected));
         new Label(body, SWT.NONE).setText(Messages.DerivativeIBToken);
         token = new Text(body, SWT.BORDER | SWT.PASSWORD);
         for (var field : List.of(query, token))
@@ -110,10 +113,19 @@ final class IBOptionDialog extends Dialog
         validate();
     }
 
+    @SuppressWarnings("nls")
+    static String configuredQuery(String portfolio)
+    {
+        if (portfolio == null || !portfolio.matches("[0-9a-fA-F-]{36}"))
+            return "";
+        String id = System.getProperty("portfolio.ibkr.query." + portfolio, "");
+        return id.matches("[0-9]{1,30}") ? id : "";
+    }
+
     private void validate()
     {
         getButton(IDialogConstants.OK_ID).setEnabled(selected != null
-                        && (!web.getSelection() || (!token.getText().isBlank() && !query.getText().isBlank())));
+                        && (!web.getSelection() || (!token.getText().isBlank() && query.getText().strip().matches("[0-9]{1,30}")))); //$NON-NLS-1$
     }
 
     @Override

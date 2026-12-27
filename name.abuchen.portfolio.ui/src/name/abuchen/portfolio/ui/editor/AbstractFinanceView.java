@@ -16,6 +16,7 @@ import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.services.IStylingEngine;
 import org.eclipse.jface.action.IMenuListener;
 import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.action.ToolBarManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
@@ -32,8 +33,11 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.ToolBar;
 
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.ui.Images;
+import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
+import name.abuchen.portfolio.ui.util.CommandAction;
 import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.swt.SashLayout;
 import name.abuchen.portfolio.ui.util.swt.SashLayoutData;
@@ -292,6 +296,13 @@ public abstract class AbstractFinanceView
         tb2.setBackground(header.getBackground());
         // add buttons only after (!) creation of tool bar to avoid flickering
         addButtons(actionToolBar);
+        actionToolBar.add(new Separator());
+        actionToolBar.add(CommandAction.forCommand(getContext(), Images.SCALABLE_LOGO, Messages.ScalableTitle,
+                        UIConstants.Command.IMPORT_SCALABLE));
+        actionToolBar.add(CommandAction.forCommand(getContext(), Images.DIVVYDIARY_LOGO, Messages.PrefTitleDivvyDiary,
+                        UIConstants.Command.UPLOAD_DIVVYDIARY));
+        actionToolBar.add(CommandAction.forCommand(getContext(), Images.NOTE, Messages.AssistantReviewTitle,
+                        UIConstants.Command.ASSISTANT_REVIEW));
 
         // layout
         GridLayoutFactory.fillDefaults().numColumns(3).margins(5, 5).applyTo(header);

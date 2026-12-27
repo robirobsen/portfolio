@@ -90,6 +90,9 @@ public interface UIConstants
         String NEW_DOMAIN_ELEMENT = "name.abuchen.portfolio.ui.command.newDomainElement"; //$NON-NLS-1$
         String IMPORT_CSV = "name.abuchen.portfolio.ui.command.import"; //$NON-NLS-1$
         String PREFERENCES = "org.eclipse.ui.window.preferences"; //$NON-NLS-1$
+        String IMPORT_SCALABLE = "name.abuchen.portfolio.ui.command.importScalable"; //$NON-NLS-1$
+        String UPLOAD_DIVVYDIARY = "name.abuchen.portfolio.ui.command.uploadToDivvyDiary"; //$NON-NLS-1$
+        String ASSISTANT_REVIEW = "name.abuchen.portfolio.ui.command.assistantReview"; //$NON-NLS-1$
         String UPDATE_QUOTES = "name.abuchen.portfolio.ui.command.updatequotes"; //$NON-NLS-1$
         String MIGRATE_PORTFOLIO_REPORT = "name.abuchen.portfolio.ui.command.tools.migratePortfolioReportHandler"; //$NON-NLS-1$
         String IMPORT_TAXONOMY = "name.abuchen.portfolio.ui.command.importTaxonomies"; //$NON-NLS-1$

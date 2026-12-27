@@ -13,12 +13,14 @@ Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance]
 | Frühere Zinsbuchungen umstellen | Mit `pp_reclassify_option_premiums` bis zu 200 einzeln belegte Einträge prüfen und gemeinsam umstellen. Buchungskennung, Notiz, Konto, Datum und Betrag bleiben erhalten. | Nur im Fork |
 | Automatische Rückstellungen | Offene Short-Puts und zugeordnete Cashkonten auswerten. Im Bereich Derivate den Bedarf, die Historie und das Vermögen vor und nach Abzug vergleichen. | Nur im Fork |
 | Offene Optionen | Unter **Berichte → Performance → Derivate** die gemeldeten Short Calls und Short Puts für alle Depots oder ein einzelnes Depot ansehen. | Nur im Fork |
-| Scalable Capital | Über die Symbolleiste oder das Menü **Online** Stückzahlen und Geldsaldo abgleichen und ausgewählte neue Buchungen übernehmen. | [Nur im Fork](#scalable-capital) |
+| Scalable Capital | Über **Online** oder das Symbol im Ansichtskopf [Bestände und Geldsaldo abgleichen](#scalable-capital) und ausgewählte neue Buchungen übernehmen. | [Vorschlag #6566](https://github.com/portfolio-performance/portfolio/pull/6566) |
+| Abgleich vorbereiten | Markierte Buchungen oder Scalable-Abweichungen in einer lokalen Vorschau für ChatGPT oder Claude zusammenstellen. | Nur im Fork |
+| DivvyDiary | Das Symbol öffnet die Einrichtung, falls im aktiven Profil der Schlüssel fehlt. Bei eingerichtetem Zugang öffnet sich die bisherige Depotwahl. | Nur im Fork |
 | IBKR-Import | Über **IBKR…** den vollständigen Short-Optionsbestand eines Depots per Flex Web Service, Flex-XML oder Activity-CSV prüfen und übernehmen. | Nur im Fork |
 | Fälligkeiten | Pro Depot und Verfallstag Kontrakte, Put-Verpflichtung, zusätzlichen und kumulierten Bedarf prüfen. | Nur im Fork |
 | Rückstellungen einrichten | Je Depot Geldkonten, Zielwährung und Gültigkeitsdatum festlegen. | Nur im Fork |
 
-Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Titel und der Dialog **Über Portfolio Performance** kennzeichnen die RM Edition. Für den lokalen Server gibt es eine [Anleitung mit Beispielen](name.abuchen.portfolio.rest/README.md), den [REST-Vertrag](name.abuchen.portfolio.rest/openapi.yaml) und die [MCP-Werkzeuge](name.abuchen.portfolio.rest/mcp-tools.json).
+Die drei Vorschläge können unabhängig voneinander geprüft werden. Der Scalable-Vorschlag enthält nur den Import aus dem Menü **Online**. Die zusätzlichen Symbole und der Assistentendialog gehören zur RM Edition. Der Titel und der Dialog **Über Portfolio Performance** kennzeichnen die RM Edition. Für den lokalen Server gibt es eine [Anleitung mit Beispielen](name.abuchen.portfolio.rest/README.md), den [REST-Vertrag](name.abuchen.portfolio.rest/openapi.yaml) und die [MCP-Werkzeuge](name.abuchen.portfolio.rest/mcp-tools.json).
 
 **Zugriff und Buchungskontrolle.** Ein freigeschalteter Client kann in der freigegebenen Datei auch schreiben. Nur vertrauenswürdige Clients mit Testdateien koppeln. Die Umstellung prüft die angegebene Belegreferenz auf Vorhandensein. Den fachlichen Belegabgleich musst du vorab durchführen. Echte Zinsen und gesonderte Gebühren bleiben außerhalb der Auswahl. Änderungen werden in der Desktop-App gespeichert.
 
@@ -29,6 +31,16 @@ Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Tite
 3. Persönliches Scalable-Depot, Zieldepot mit EUR-Referenzkonto und Startdatum wählen. **Abrufen und prüfen** lädt den aktuellen Geldsaldo und die Stückzahlen. Das Startdatum begrenzt die Bewegungen. Die CLI unterstützt derzeit [keine Kinderdepots](https://github.com/ScalableCapital/scalable-cli/releases/tag/v1.4.0).
 4. In der Vorschau Abweichungen prüfen. PP erkennt auch bereits auf mehrere Ausführungen verteilte Buchungen. Nur eindeutig zugeordnete, abgeschlossene EUR-Geschäfte mit ausreichenden Betragsangaben lassen sich auswählen. Dazu gehören Käufe und Verkäufe bekannter Wertpapiere, Ausschüttungen, Zinsen und Gebühren. Neue Wertpapiere, Fremdwährungen, Umbuchungen, Stornos, Kryptowerte und unklare Fälle gesondert klären.
 5. Die neuen Zeilen auswählen, Quelle und Ziel bestätigen und **Importieren** wählen. Anschließend die Datei speichern. Die Vorschau allein ändert keine Buchungen. Der Abruf startet nur auf Anforderung.
+
+## Abgleich vorbereiten
+
+**Online → Abgleich vorbereiten…** öffnet die lokale Auswahl für ein Depot oder Konto. Lege den Zeitraum fest und markiere nur die benötigten Zeilen. In der Scalable-Vorschau zeigt derselbe Button offene Abweichungen. Die Auswahl im Assistenten ändert die Importauswahl nicht.
+
+Die Vorschau enthält standardmäßig Datum, Art und Status der ausgewählten Zeilen, soweit vorhanden. Beträge und Stückzahlen sowie ISIN lassen sich separat freigeben. Namen, Kontonummern, Buchungsnotizen und Zugangsdaten bleiben außerhalb des Auftrags. Im diskreten Modus bleiben Beträge und Stückzahlen ausgeblendet.
+
+Prüfe den Text und kopiere ihn bei Bedarf in die Zwischenablage. **ChatGPT** und **Claude** öffnen nur die jeweilige Website. Erst wenn du den Text selbst einfügst und sendest, erhält der gewählte Dienst den Auftrag. Die Funktion benötigt keinen KI-API-Schlüssel.
+
+Die RM Edition nutzt die vorhandene Werkzeugleiste der Ansicht für Scalable, DivvyDiary und die Vorschau. Die öffentliche Version verwendet ein neutrales Importsymbol. Für eine lokale Variante lässt sich vor dem Build die Ressource `name.abuchen.portfolio.ui/icons/logos/scalable-capital.svg` durch eine 16 × 16 Pixel große SVG-Datei ersetzen.
 
 ## Rückstellungen unter Derivate
 
@@ -53,6 +65,8 @@ Im Reiter **Fälligkeiten** wird der verfügbare Saldo je Depot einmal auf die S
 4. Neue, geänderte und fehlende Positionen in der Vorschau vergleichen. Erst nach Bestätigung wird der Stand des gewählten Depots ersetzt. Andere Depots behalten ihre Stichtage. Ein fehlender Kontrakt kann zurückgekauft, verfallen oder zugeteilt worden sein. Den Grund anhand der Abrechnung prüfen. Der Import erzeugt keine Prämien, Käufe oder Verkäufe.
 
 Den Kontraktmultiplikator im Abschnitt [Open Positions](https://www.ibkrguides.com/reportingreference/reportguide/open%20positionsfq.htm) als **Multiplier** auswählen. Für die Flex-Abfrage das Datumsformat `yyyyMMdd` verwenden. Der direkte Abruf in PP benötigt eine eigene Freigabe für den [Flex Web Service](https://www.ibkrguides.com/clientportal/performanceandstatements/flex-web-service.htm). Eine Anmeldung bei einem KI-Assistenten stellt diese Verbindung nicht her.
+
+Wer pro Depot eine feste Abfrage verwendet, kann die Abfrage-ID lokal in den VM-Optionen mit `-Dportfolio.ibkr.query.<Depot-UUID>=<Abfrage-ID>` vorbelegen. Beim Depotwechsel wird ein bereits eingetippter Token gelöscht. Den Token ausschließlich im geschützten Eingabefeld des Dialogs verwenden.
 
 ### JSON für alle Depots
 
@@ -83,7 +97,7 @@ Der Nominalwert im Beispiel beträgt 5.000 EUR. Der Marktwert der Short-Position
 
 ## English summary
 
-This experimental source branch combines desktop transaction tools, separate option premium cash flows, internal reserves, a preview-based reclassification of selected interest entries and a statement view for open short options. The Scalable Capital toolbar action uses the official CLI in local read-only mode to reconcile personal broker holdings and cash and preview eligible EUR transactions. Confirm the destination and selected rows before importing. Junior portfolios are currently unsupported. Only the transaction tools and option premium cash flows have been submitted upstream. Use a disposable copy. Premiums require experimental format 71, manual reserves require format 72 and the automatic reserve history requires format 73. Portfolio-specific imports and account settings require format 74. Use the IBKR Flex Web Service, Flex XML or an Activity CSV for one portfolio. Review the changes before replacing positions. JSON replaces all portfolios. The maturity view applies cash once per portfolio in expiry order. With a configured plan, new dated short-option statements and cash changes recalculate put funding requirements independently of account balances and returns. Older versions cannot open these files. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
+This experimental source branch combines desktop transaction tools, separate option premium cash flows, internal reserves, a preview-based reclassification of selected interest entries and a statement view for open short options. The Scalable Capital toolbar action uses the official CLI in local read-only mode to reconcile personal broker holdings and cash and preview eligible EUR transactions. Confirm the destination and selected rows before importing. Junior portfolios are currently unsupported. Transaction tools, option premium cash flows and the standalone Scalable import have separate upstream proposals. The RM Edition can also prepare an optional local reconciliation prompt. It does not send data to ChatGPT or Claude. Use a disposable copy. Premiums require experimental format 71, manual reserves require format 72 and the automatic reserve history requires format 73. Portfolio-specific imports and account settings require format 74. Use the IBKR Flex Web Service, Flex XML or an Activity CSV for one portfolio. Review the changes before replacing positions. JSON replaces all portfolios. The maturity view applies cash once per portfolio in expiry order. With a configured plan, new dated short-option statements and cash changes recalculate put funding requirements independently of account balances and returns. Older versions cannot open these files. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
 
 ---
 

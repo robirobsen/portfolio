@@ -121,6 +121,7 @@ public enum Images
     // 3rd party logos
 
     POEDITOR_LOGO("poeditor-logo.png"), //$NON-NLS-1$
+    SCALABLE_LOGO("logos/scalable-capital.svg"), //$NON-NLS-1$
     DIVVYDIARY_LOGO("logos/divvydiary.svg"), //$NON-NLS-1$
     MYDIVIDENDS24_LOGO("mydividends24.de-logo.png"), //$NON-NLS-1$
     EODHISTORICALDATA_LOGO("eodhistoricaldata-logo.png"), //$NON-NLS-1$

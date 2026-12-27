@@ -10,6 +10,7 @@ import jakarta.inject.Named;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.e4.core.contexts.IEclipseContext;
 import org.eclipse.e4.core.di.annotations.CanExecute;
 import org.eclipse.e4.core.di.annotations.Execute;
 import org.eclipse.e4.core.di.extensions.Preference;
@@ -50,6 +51,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.ClientInput;
 import name.abuchen.portfolio.ui.jobs.AbstractClientJob;
+import name.abuchen.portfolio.ui.util.CommandAction;
 import name.abuchen.portfolio.ui.util.swt.ActiveShell;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
@@ -69,12 +71,13 @@ public class UploadToDivvyDiaryHandler
 
     @Execute
     public void execute(@Named(IServiceConstants.ACTIVE_PART) MPart part,
-                    @Named(IServiceConstants.ACTIVE_SHELL) Shell shell,
+                    @Named(IServiceConstants.ACTIVE_SHELL) Shell shell, IEclipseContext context,
                     @org.eclipse.e4.core.di.annotations.Optional @Preference(UIConstants.Preferences.DIVVYDIARY_API_KEY) String divvyDiaryApiKey)
     {
-        if (divvyDiaryApiKey == null)
+        if (divvyDiaryApiKey == null || divvyDiaryApiKey.isBlank())
         {
-            MessageDialog.openInformation(shell, Messages.LabelInfo, Messages.DivvyDiaryMissingAPIKey);
+            CommandAction.forCommand(context, Messages.PrefTitleDivvyDiary, UIConstants.Command.PREFERENCES,
+                            UIConstants.Parameter.PAGE, "divvydiary").run(); //$NON-NLS-1$
             return;
         }
 

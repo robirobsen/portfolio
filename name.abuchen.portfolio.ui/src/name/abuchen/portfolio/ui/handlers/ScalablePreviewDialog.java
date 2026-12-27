@@ -61,7 +61,7 @@ final class ScalablePreviewDialog extends Dialog
         this.data = data;
         this.rows = ScalableImport.preview(client, target, data);
         this.balances = ScalableBalances.compare(target, data, LocalDate.now());
-        this.targetName = ScalableSelectionDialog.name(target);
+        this.targetName = ScalableSelectionDialog.targetLabel(target, ScalableBalances.targets(client));
         setShellStyle(getShellStyle() | SWT.RESIZE);
     }
 
@@ -249,6 +249,8 @@ final class ScalablePreviewDialog extends Dialog
     @Override
     protected void createButtonsForButtonBar(Composite parent)
     {
+        var review = createButton(parent, IDialogConstants.CLIENT_ID, Messages.AssistantReviewTitle, false);
+        review.setEnabled(!AssistantReview.scalable(data, balances, rows).isEmpty());
         createButton(parent, BACK, IDialogConstants.BACK_LABEL, false);
         createButton(parent, OK, Messages.LabelDoImport, false);
         createButton(parent, CANCEL, IDialogConstants.CANCEL_LABEL, true);
@@ -258,6 +260,11 @@ final class ScalablePreviewDialog extends Dialog
     @Override
     protected void buttonPressed(int id)
     {
+        if (id == IDialogConstants.CLIENT_ID)
+        {
+            AssistantReviewHandler.openScalable(getShell(), data, balances, rows);
+            return;
+        }
         if (id == BACK)
         {
             setReturnCode(BACK);
@@ -275,7 +282,8 @@ final class ScalablePreviewDialog extends Dialog
             return;
         try
         {
-            if (!targetName.equals(ScalableSelectionDialog.name(target)) || !ScalableBalances.targets(client).contains(target)
+            var targets = ScalableBalances.targets(client);
+            if (!targets.contains(target) || !targetName.equals(ScalableSelectionDialog.targetLabel(target, targets))
                             || !balances.equals(ScalableBalances.compare(target, data, LocalDate.now())))
                 throw new IllegalArgumentException();
             ScalableImport.apply(client, target, data, batch);
