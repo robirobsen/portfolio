@@ -564,6 +564,10 @@ public class Messages extends NLS
     public static String HintSubscription;
     public static String HoldingsWarningAssetsWithNegativeValuation;
     public static String HoldingsWarningAssetsWithNegativeValuationDetails;
+    public static String IBFlexKeychainFailed;
+    public static String IBFlexKeychainMissing;
+    public static String IBFlexKeychainSave;
+    public static String IBFlexKeychainUse;
     public static String ImportWizardPasteSourceDescription;
     public static String ImportWizardPasteSourceExplanation;
     public static String ImportWizardPasteSourcePasteHere;

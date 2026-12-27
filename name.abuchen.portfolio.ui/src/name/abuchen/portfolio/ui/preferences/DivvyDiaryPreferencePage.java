@@ -40,7 +40,9 @@ public class DivvyDiaryPreferencePage extends FieldEditorPreferencePage
             }
         });
 
-        addField(new StringFieldEditor(UIConstants.Preferences.DIVVYDIARY_API_KEY, //
-                        Messages.PrefDivvyDiaryAPIKey, getFieldEditorParent()));
+        var key = new StringFieldEditor(UIConstants.Preferences.DIVVYDIARY_API_KEY, Messages.PrefDivvyDiaryAPIKey,
+                        getFieldEditorParent());
+        key.getTextControl(getFieldEditorParent()).setEchoChar('\u2022');
+        addField(key);
     }
 }
