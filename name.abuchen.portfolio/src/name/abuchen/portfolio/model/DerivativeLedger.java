@@ -109,11 +109,15 @@ public final class DerivativeLedger
         }
     }
 
-    /** Returns null if no broker statement has been imported. */
+    /**
+     * Read the statement as reported, including historical references to
+     * portfolios removed since import. Returns null if no statement exists.
+     * New imports must still resolve every portfolio in parse and store.
+     */
     public static Snapshot read(Client client)
     {
         var json = client.getProperty(PROPERTY);
-        return json == null ? null : parse(client, json);
+        return json == null ? null : decode(json);
     }
 
     /**

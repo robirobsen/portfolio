@@ -89,6 +89,12 @@ final class DerivativeTable
         };
     }
 
+    private static String portfolioName(Map<String, String> portfolios, String id)
+    {
+        String name = portfolios.get(id);
+        return name != null ? name : Messages.LabelUnknown + " (" + id.substring(0, 8) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
     static List<Row> rows(Snapshot snapshot, Map<String, String> portfolios, String selected)
     {
         if (snapshot == null)
@@ -96,7 +102,7 @@ final class DerivativeTable
 
         return snapshot.positions().stream() //
                         .filter(p -> selected == null || selected.equals(p.portfolio())) //
-                        .map(p -> new Row(p, portfolios.get(p.portfolio()),
+                        .map(p -> new Row(p, portfolioName(portfolios, p.portfolio()),
                                         ChronoUnit.DAYS.between(snapshot.asOf(), p.expiry()))) //
                         .toList();
     }

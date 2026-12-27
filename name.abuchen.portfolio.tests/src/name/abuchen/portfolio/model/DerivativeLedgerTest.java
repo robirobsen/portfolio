@@ -111,7 +111,9 @@ public class DerivativeLedgerTest
         assertEquals(data, DerivativeLedger.read(client));
 
         client.removePortfolio(first);
-        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.read(client));
+        assertEquals(data, DerivativeLedger.read(client));
+        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.parse(client, DerivativeLedger.export(data)));
+        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.store(client, data));
         var empty = DerivativeLedger.parse(client, json(""));
         DerivativeLedger.store(client, empty);
         assertEquals(empty, DerivativeLedger.read(client));

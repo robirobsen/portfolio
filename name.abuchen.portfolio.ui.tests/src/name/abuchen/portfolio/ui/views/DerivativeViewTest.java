@@ -157,6 +157,26 @@ public class DerivativeViewTest
     }
 
     @Test
+    public void deletedPortfolioDoesNotHideTheRemainingStatement() throws IOException
+    {
+        DerivativeLedger.store(client, statement);
+        client.removePortfolio(first);
+        var names = DerivativeView.portfolioNames(client);
+        var saved = DerivativeLedger.read(client);
+        var rows = DerivativeTable.rows(saved, names, null);
+        assertThat(rows.size(), is(2));
+        assertThat(rows.getFirst().portfolio(), is(Messages.LabelUnknown + " (" + first.getUUID().substring(0, 8) + ")"));
+        assertThat(rows.getLast().portfolio(), is(second.getName()));
+        assertThat(DerivativeTable.rows(saved, names, second.getUUID()).size(), is(1));
+        var empty = new Snapshot(DATE, List.of());
+        assertThat(DerivativeView.importStatement(client, file(empty), (previous, next) -> {
+            assertThat(previous, is(statement));
+            return false;
+        }), is(false));
+        assertThat(DerivativeLedger.read(client), is(statement));
+    }
+
+    @Test
     public void newStatementCanRecoverFromDeletedPortfolio() throws IOException
     {
         DerivativeLedger.store(client, statement);

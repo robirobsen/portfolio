@@ -181,28 +181,15 @@ public final class DerivativeView extends AbstractFinanceView
             throw new IllegalArgumentException();
 
         var data = DerivativeLedger.parse(client, Files.readString(file));
-        var previous = currentStatement(client);
+        var previous = DerivativeLedger.read(client);
         if (!confirm.test(previous, data) || data.equals(previous))
             return false;
 
-        if (!Objects.equals(previous, currentStatement(client)))
+        if (!Objects.equals(previous, DerivativeLedger.read(client)))
             throw new IllegalArgumentException();
 
         DerivativeLedger.store(client, data);
         return true;
-    }
-
-    private static Snapshot currentStatement(Client client)
-    {
-        try
-        {
-            return DerivativeLedger.read(client);
-        }
-        catch (IllegalArgumentException ex)
-        {
-            // A deleted portfolio can invalidate the saved statement. Allow a new complete statement to replace it.
-            return null;
-        }
     }
 
     private static final class Preview extends Dialog
