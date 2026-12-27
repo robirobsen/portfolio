@@ -128,6 +128,35 @@ public class IBActivityTest
     }
 
     @Test
+    public void recognizesOnlyTheExactStockLegOfAnOptionAssignment()
+    {
+        var trade = EQUITY.replace("<Trade ", "<Trade tradeID=\"77\" transactionType=\"BookTrade\" notes=\"A\" ");
+        var event = """
+                        <OptionEAE><OptionEAE assetCategory="STK" transactionType="Buy" tradeID="77" currency="USD"
+                          symbol="EX" date="20240305" isin="US0378331005" tradePrice="10" quantity="1.25"
+                          proceeds="-12.50" commisionsAndTax="-1.50"/></OptionEAE>
+                        """;
+        var expected = report(trade, "").movements();
+        assertEquals(1, expected.size());
+        assertEquals(Type.BUY, expected.getFirst().type());
+        assertEquals(expected, parse(ENVELOPE.formatted(trade, "", STOCK, event)).movements());
+        var earlier = ENVELOPE.formatted(trade, "", STOCK, "").replace("<Trades>", event + "<Trades>");
+        assertEquals(expected, parse(earlier).movements());
+        for (var mismatch : List.of(event.replace("77", "78"), event.replace("Buy", "Sell"),
+                        event.replace("20240305", "20240306"), event.replace("-1.50", "-1.51"),
+                        event.replace("-12.50", "-12.51"), event.replace("1.25", "2.5"), event.replace("USD", "EUR"),
+                        event.replace("US0378331005", "invalid"), event.replace("commisionsAndTax", "missing")))
+        {
+            var rows = parse(ENVELOPE.formatted(trade, "", STOCK, mismatch)).movements();
+            assertEquals(2, rows.size());
+            assertTrue(rows.getLast().review());
+        }
+        for (var other : List.of("", trade.replace("BookTrade", "ExchTrade"), trade.replace("notes=\"A\"", "notes=\"O\""),
+                        trade + trade.replace("102", "103")))
+            assertTrue(parse(ENVELOPE.formatted(other, "", STOCK, event)).movements().getLast().review());
+    }
+
+    @Test
     public void mapsNetEquityTradeAndReportsBalancesAtTheSameCutoff()
     {
         var statement = parse(ENVELOPE.formatted(EQUITY, "", STOCK, ""));
@@ -257,6 +286,23 @@ public class IBActivityTest
         var rows = parse(ENVELOPE.formatted("", "", "", unknown)).movements();
         assertEquals(2, rows.size());
         assertTrue(rows.stream().allMatch(Movement::review));
+    }
+
+    @Test
+    public void acceptsRollingCashReportsAndBoundsTheNumberOfAttributesInBothReaders()
+    {
+        var xml = ENVELOPE.formatted("", "", STOCK, "");
+        var fields = new StringBuilder();
+        var portfolio = "12345678-9abc-4def-8123-456789abcdef";
+        for (int i = 0; i < 254; i++)
+            fields.append(" field").append(i).append("=\"0\"");
+        var wide = xml.replace("currency=\"USD\" levelOfDetail", "currency=\"USD\"" + fields + " levelOfDetail");
+        assertThrows(IllegalArgumentException.class, () -> parse(wide));
+        assertThrows(IllegalArgumentException.class,
+                        () -> IBOptionPositions.parse(wide.getBytes(StandardCharsets.UTF_8), portfolio));
+        var rolling = wide.replace(" field253=\"0\"", "");
+        assertEquals(parse(xml), parse(rolling));
+        assertTrue(IBOptionPositions.parse(rolling.getBytes(StandardCharsets.UTF_8), portfolio).positions().isEmpty());
     }
 
     @Test

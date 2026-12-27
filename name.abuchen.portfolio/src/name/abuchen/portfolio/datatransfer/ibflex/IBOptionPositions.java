@@ -1,6 +1,5 @@
 package name.abuchen.portfolio.datatransfer.ibflex;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
@@ -18,8 +17,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.apache.commons.csv.CSVFormat;
@@ -27,7 +24,6 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.DefaultHandler;
 
 import name.abuchen.portfolio.model.DerivativeLedger;
 import name.abuchen.portfolio.model.DerivativeLedger.Position;
@@ -75,14 +71,7 @@ public final class IBOptionPositions
 
     private LocalDate xml(byte[] input) throws ParserConfigurationException, SAXException, IOException
     {
-        var factory = DocumentBuilderFactory.newInstance();
-        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-        var builder = factory.newDocumentBuilder();
-        builder.setErrorHandler(new DefaultHandler());
-        var root = builder.parse(new ByteArrayInputStream(input)).getDocumentElement();
+        var root = IBFlexXml.root(input);
         require("FlexQueryResponse".equals(root.getTagName()));
         require(!root.hasAttribute("type") || "AF".equals(root.getAttribute("type")));
         var statements = only(root, "FlexStatements");

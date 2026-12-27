@@ -1,6 +1,5 @@
 package name.abuchen.portfolio.datatransfer.ibflex;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -18,13 +17,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
-import org.xml.sax.helpers.DefaultHandler;
 
 import name.abuchen.portfolio.model.AccountTransaction.Type;
 import name.abuchen.portfolio.money.CurrencyUnit;
@@ -90,14 +86,7 @@ public final class IBActivity
         try
         {
             require(input != null && input.length > 0 && input.length <= 32 * 1024 * 1024);
-            var factory = DocumentBuilderFactory.newInstance();
-            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-            var builder = factory.newDocumentBuilder();
-            builder.setErrorHandler(new DefaultHandler());
-            var root = builder.parse(new ByteArrayInputStream(input)).getDocumentElement();
+            var root = IBFlexXml.root(input);
             require("FlexQueryResponse".equals(root.getTagName()));
             require(!root.hasAttribute("type") || "AF".equals(root.getAttribute("type")));
             var statements = only(root, "FlexStatements");
@@ -135,7 +124,18 @@ public final class IBActivity
     private Report read(Element statement)
     {
         var sections = new HashSet<String>();
-        for (var section : children(statement))
+        var reportSections = children(statement);
+        var executions = new HashMap<String, List<Element>>();
+        for (var section : reportSections)
+            if ("Trades".equals(section.getTagName()))
+                for (var trade : children(section))
+                {
+                    var id = trade.getAttribute("tradeID");
+                    if (identifier(id))
+                        executions.computeIfAbsent(id, key -> new ArrayList<>()).add(trade);
+                }
+
+        for (var section : reportSections)
         {
             String name = section.getTagName();
             require(sections.add(name));
@@ -155,7 +155,7 @@ public final class IBActivity
                     case "CashTransactions" -> movement(row, false);
                     case "CashReport" -> balance(row);
                     case "OpenPositions" -> position(row);
-                    case "OptionEAE" -> event(row);
+                    case "OptionEAE" -> event(row, executions);
                     case "CorporateActions", "Transfers", "TradeTransfers", "UnsettledTransfers", "UnbookedTrades",
                                     "StockGrantActivities", "SalesTaxes", "CFDCharges", "DebitCardActivities" ->
                         review(row);
@@ -293,7 +293,7 @@ public final class IBActivity
         }
     }
 
-    private void event(Element row)
+    private void event(Element row, Map<String, List<Element>> executions)
     {
         // Settlement and assignment trades are already in Trades. Never book the option a second time.
         switch (row.getAttribute("transactionType"))
@@ -304,7 +304,45 @@ public final class IBActivity
                                 && !STOCKS.contains(row.getAttribute("assetCategory")))
                     review(row);
             }
+            case "Buy", "Sell" ->
+            {
+                if (!matchesDelivery(row, executions.get(row.getAttribute("tradeID"))))
+                    review(row);
+            }
             default -> review(row);
+        }
+    }
+
+    // OptionEAE can repeat the stock leg of an assignment or exercise, even before Trades in the XML.
+    private static boolean matchesDelivery(Element row, List<Element> trades)
+    {
+        if (trades == null || trades.size() != 1 || !"OptionEAE".equals(row.getTagName()))
+            return false;
+        var trade = trades.getFirst();
+        var codes = List.of(trade.getAttribute("notes").split("[;, ]+"));
+        if (!"STK".equals(row.getAttribute("assetCategory")) || !"STK".equals(trade.getAttribute("assetCategory"))
+                        || !"EXECUTION".equals(trade.getAttribute("levelOfDetail"))
+                        || !"BookTrade".equals(trade.getAttribute("transactionType"))
+                        || !(codes.contains("A") || codes.contains("Ex"))
+                        || !row.getAttribute("transactionType").equalsIgnoreCase(trade.getAttribute("buySell"))
+                        || !row.getAttribute("currency").equals(trade.getAttribute("currency"))
+                        || !row.getAttribute("symbol").equals(trade.getAttribute("symbol")))
+            return false;
+        try
+        {
+            if (!date(row.getAttribute("date")).equals(date(trade.getAttribute("tradeDate")))
+                            || !isin(row).equals(isin(trade)))
+                return false;
+            for (var field : List.of("quantity", "tradePrice", "proceeds"))
+                if (decimal(row, field).compareTo(decimal(trade, field)) != 0)
+                    return false;
+            // The Flex XML field is spelled "commisionsAndTax" by IBKR.
+            var costs = decimal(trade, "ibCommission").add(decimal(trade, "taxes"));
+            return decimal(row, "commisionsAndTax").compareTo(costs) == 0;
+        }
+        catch (ArithmeticException | IllegalArgumentException | DateTimeException invalid)
+        {
+            return false;
         }
     }
 

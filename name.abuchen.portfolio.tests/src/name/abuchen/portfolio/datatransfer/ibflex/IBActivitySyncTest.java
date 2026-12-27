@@ -184,6 +184,61 @@ public class IBActivitySyncTest
         assertNull(DerivativeLedger.read(client, target.getUUID()));
     }
 
+    private static String withExtraCurrency(String report, String balance)
+    {
+        return report.replace("</CashReport>",
+                        "<CashReportCurrency currency=\"CAD\" endingCash=\"" + balance + "\"/></CashReport>");
+    }
+
+    @Test
+    public void idleCurrencyBelowCashPrecisionDoesNotRequireAnotherAccount()
+    {
+        var initial = preview(withExtraCurrency(OPENING, "0.0012"));
+        assertTrue(initial.canApply());
+        assertEquals(1, initial.apply(false, factory));
+        var next = preview(withExtraCurrency(OVERLAP, "-0.0049"));
+        assertTrue(next.canRunAutomatically());
+        assertEquals(1, next.apply(true, factory));
+        assertEquals(1, client.getAccounts().size());
+        assertEquals(3005, usd.getCurrentAmount(DATE.plusDays(1).atStartOfDay()));
+    }
+
+    @Test
+    public void extraCashRoundedToOneCentOrMissingMappedCurrencyBlocksBothModes()
+    {
+        for (String balance : List.of("0.005", "-0.005", "1.00"))
+            assertBlocked(preview(withExtraCurrency(OPENING, balance)));
+        var missing = preview(XML.formatted("", "0", "").replace("USD", "CAD"));
+        assertTrue(missing.check().balanced());
+        assertBlocked(missing);
+    }
+
+    @Test
+    public void extraCurrencyWithCashActivityIsNotIdleEvenWhenTheBalanceIsZero()
+    {
+        var payment = INTEREST.replace("USD", "CAD");
+        var report = preview(withExtraCurrency(XML.formatted(payment, "0", ""), "0"));
+        assertEquals(1, report.count(Status.REVIEW));
+        assertTrue(report.check().balanced());
+        assertBlocked(report);
+    }
+
+    @Test
+    public void counterCurrencyOfTransferRequiresAnAccountEvenWithZeroEndingCash()
+    {
+        var fx = """
+                        <Trades><Trade transactionID="201" assetCategory="CASH" symbol="USD.CAD" tradeDate="20240302"
+                          currency="CAD" buySell="SELL" levelOfDetail="EXECUTION" quantity="-1" tradeMoney="-1.25"
+                          ibCommission="0" taxes="0"/></Trades>
+                        """;
+        var report = preview(withExtraCurrency(XML.formatted("", "0", "").replace("<Trades/>", fx), "0"));
+        var transfer = report.report().movements().getFirst();
+        assertEquals("USD", transfer.currency());
+        assertEquals("CAD", transfer.otherCurrency());
+        assertTrue(report.check().balanced());
+        assertBlocked(report);
+    }
+
     @Test
     public void matchingCashCannotHideMissingStock()
     {

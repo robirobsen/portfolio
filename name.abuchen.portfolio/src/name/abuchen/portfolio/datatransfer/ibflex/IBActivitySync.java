@@ -96,6 +96,24 @@ public final class IBActivitySync
         return Map.copyOf(result);
     }
 
+    private boolean hasCashCoverage()
+    {
+        if (!report.endingCash().keySet().containsAll(accounts.keySet()))
+            return false;
+
+        // Flex can retain an idle currency with a balance below PP precision. Both legs of FX still count as activity.
+        for (var entry : report.endingCash().entrySet())
+        {
+            String currency = entry.getKey();
+            if (accounts.containsKey(currency))
+                continue;
+            if (entry.getValue() != 0 || report.movements().stream().anyMatch(
+                            m -> currency.equals(m.currency()) || currency.equals(m.otherCurrency())))
+                return false;
+        }
+        return true;
+    }
+
     private Check inspect(List<Row> candidates)
     {
         var through = last == null ? null : LocalDate.parse(last.substring(last.indexOf('/') + 1));
@@ -103,7 +121,7 @@ public final class IBActivitySync
         boolean blocked = report.account().isBlank() || report.from().isAfter(report.to())
                         || !report.hasRequiredSections()
                         || report.to().isAfter(LocalDate.now()) || positions == null
-                        || !positions.asOf().equals(report.to()) || !report.endingCash().keySet().equals(accounts.keySet())
+                        || !positions.asOf().equals(report.to()) || !hasCashCoverage()
                         || (last != null && (!linked || report.to().isBefore(through)
                                         || report.from().isAfter(through.plusDays(1))))
                         || (prior != null && prior.asOf().isAfter(report.to()))

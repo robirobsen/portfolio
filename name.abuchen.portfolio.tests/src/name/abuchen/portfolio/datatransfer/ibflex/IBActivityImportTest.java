@@ -7,6 +7,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
@@ -321,6 +322,67 @@ public class IBActivityImportTest
         assertEquals(List.of(Status.REVIEW), statuses(report(sale)));
         assertEquals(List.of(Status.READY, Status.READY), statuses(report(buy(), sale)));
         assertEquals(List.of(Status.REVIEW, Status.REVIEW, Status.REVIEW), statuses(report(buy(), buy(), sale)));
+    }
+
+    @Test
+    public void legacyForeignPurchaseRequiresAUniqueCounterpartAndValidGrossUnit()
+    {
+        security.setCurrencyCode("EUR");
+        var input = report(buy());
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        var pair = new BuySellEntry(portfolio, usd);
+        pair.setType(PortfolioTransaction.Type.BUY);
+        pair.setDate(DATE.atStartOfDay());
+        pair.setSecurity(security);
+        pair.setCurrencyCode("USD");
+        pair.setAmount(buy().amount());
+        pair.setShares(buy().shares());
+        var trade = pair.getPortfolioTransaction();
+        trade.addUnit(new Unit(Unit.Type.FEE, Money.of("USD", 40)));
+        trade.addUnit(new Unit(Unit.Type.TAX, Money.of("USD", 10)));
+        pair.insert();
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        trade.addUnit(new Unit(Unit.Type.GROSS_VALUE, Money.of("USD", 20_000), Money.of("EUR", 16_000),
+                        new BigDecimal("1.25")));
+        assertEquals(List.of(Status.DUPLICATE), statuses(input));
+        assertEquals(0, apply(input, preview(input)));
+        trade.setNote("Transaction-ID: 999");
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        trade.setNote(null);
+        trade.addUnit(new Unit(Unit.Type.TAX, Money.of("USD", 1)));
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        portfolio.shallowDeleteTransaction(trade, client);
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+    }
+
+    @Test
+    public void legacyTransferInOnlyCountsWithAUniqueAndIntactExternalCashLeg()
+    {
+        var external = new Account("External");
+        external.setCurrencyCode("USD");
+        client.addAccount(external);
+        var transfer = new AccountTransferEntry(external, usd);
+        transfer.setDate(DATE.atStartOfDay());
+        transfer.setAmount(52_00);
+        transfer.setCurrencyCode("USD");
+        transfer.insert();
+        var input = report(cash("cash:4", Type.DEPOSIT, 52_00));
+        assertEquals(List.of(Status.DUPLICATE), statuses(input));
+        assertEquals(0, apply(input, preview(input)));
+        var repeated = report(cash("cash:4", Type.DEPOSIT, 52_00), cash("cash:5", Type.DEPOSIT, 52_00));
+        assertEquals(List.of(Status.REVIEW, Status.REVIEW), statuses(repeated));
+        var extra = new AccountTransferEntry(external, usd);
+        extra.setDate(DATE.atStartOfDay());
+        extra.setAmount(52_00);
+        extra.setCurrencyCode("USD");
+        extra.insert();
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        usd.shallowDeleteTransaction(extra.getTargetTransaction(), client);
+        transfer.getSourceTransaction().setAmount(52_01);
+        assertEquals(List.of(Status.REVIEW), statuses(input));
+        transfer.setAmount(52_00);
+        external.shallowDeleteTransaction(transfer.getSourceTransaction(), client);
+        assertEquals(List.of(Status.REVIEW), statuses(input));
     }
 
     @Test

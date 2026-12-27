@@ -248,7 +248,7 @@ public final class IBActivityImport
 
         var ids = new HashSet<String>();
         for (var m : report.movements())
-            if (!ids.add(m.id()) || !valid(m))
+            if (!ids.add(m.id()) || !valid(m, false))
                 identified.put(m.id(), Status.REVIEW);
 
         for (var m : report.movements())
@@ -357,7 +357,7 @@ public final class IBActivityImport
         return type == Type.BUY || type == Type.SELL;
     }
 
-    private boolean valid(Movement m)
+    private boolean valid(Movement m, boolean legacyPurchase)
     {
         if (m.review() || m.id() == null || m.id().isBlank() || m.time() == null || m.type() == null
                         || m.currency() == null || !accounts.containsKey(m.currency()) || m.amount() <= 0
@@ -374,7 +374,7 @@ public final class IBActivityImport
         {
             var security = security(m);
             if (security == null || security.isRetired() || !m.isin().matches(Isin.PATTERN) || !Isin.isValid(m.isin())
-                            || !m.currency().equals(security.getCurrencyCode()))
+                            || (!legacyPurchase && !m.currency().equals(security.getCurrencyCode())))
                 return false;
             if (!trade(type) && type != Type.DIVIDENDS && type != Type.TAXES && type != Type.TAX_REFUND
                             && type != Type.FEES && type != Type.FEES_REFUND)
@@ -588,8 +588,80 @@ public final class IBActivityImport
             var id = order(row.movement().id());
             if (row.status() == Status.READY && (blocked.contains(id) || duplicate.contains(id)))
                 return new Row(row.movement(), Status.REVIEW);
+            if (row.status() == Status.REVIEW && linkedLegacyDuplicate(row.movement()))
+                return new Row(row.movement(), Status.DUPLICATE);
             return row;
         }).toList();
+    }
+
+    // Only classify an existing linked pair. Neither exception may qualify a new entry for insertion.
+    private boolean linkedLegacyDuplicate(Movement m)
+    {
+        boolean purchase = m.type() == Type.BUY;
+        if ((!purchase && m.type() != Type.DEPOSIT) || !valid(m, purchase) || bySource.containsKey(source(m)))
+            return false;
+        var security = security(m);
+        if (purchase && m.currency().equals(security.getCurrencyCode()))
+            return false;
+        var day = m.time().toLocalDate();
+        var owner = accounts.get(m.currency());
+        var candidates = existing.getOrDefault(new Day(day, m.currency()), List.of()).stream()
+                        .filter(tx -> tx.getAmount() == m.amount() && (purchase ? tx.getType() == Type.BUY
+                                        && tx.getSecurity() == security : tx.getType().isCredit()))
+                        .limit(2).toList();
+        if (candidates.size() != 1)
+            return false;
+        var cash = candidates.getFirst();
+        if (cash.getCrossEntry() == null || owners.get(cash) != owner || cash.getShares() != 0
+                        || !m.currency().equals(cash.getCurrencyCode()) || cash.getUnits().findAny().isPresent())
+            return false;
+        for (var other : report.movements())
+        {
+            if (other == m)
+                continue;
+            if (order(m.id()).equals(order(other.id())))
+                return false;
+            if (other.time() == null || !other.time().toLocalDate().equals(day))
+                continue;
+            if (m.currency().equals(other.currency()) && m.amount() == other.amount()
+                            && (!purchase || m.isin().equals(other.isin())))
+                return false;
+            if (!purchase && m.currency().equals(other.otherCurrency()) && m.amount() == other.otherAmount())
+                return false;
+        }
+        var references = new References();
+        references.include(m);
+        var other = cash.getCrossEntry().getCrossTransaction(cash);
+        if (other == null || other.getCrossEntry() != cash.getCrossEntry() || !cash.getDateTime().equals(other.getDateTime())
+                        || other.getAmount() != m.amount() || !m.currency().equals(other.getCurrencyCode())
+                        || references.contradicts(cash.getNote()) || references.contradicts(other.getNote())
+                        || cash.getSource() != null || other.getSource() != null)
+            return false;
+        if (!purchase)
+            return cash.getType() == Type.TRANSFER_IN && cash.getSecurity() == null
+                            && cash.getCrossEntry() instanceof AccountTransferEntry fx && fx.getTargetAccount() == owner
+                            && fx.getTargetTransaction() == cash && fx.getSourceTransaction() == other
+                            && fx.getSourceTransaction().getType() == Type.TRANSFER_OUT && fx.getSourceAccount() != null
+                            && owners.get(other) == fx.getSourceAccount() && !accounts.containsValue(fx.getSourceAccount())
+                            && m.currency().equals(fx.getSourceAccount().getCurrencyCode()) && other.getSecurity() == null
+                            && other.getShares() == 0 && other.getUnits().findAny().isEmpty();
+
+        if (!(cash.getCrossEntry() instanceof BuySellEntry pair) || pair.getAccount() != owner
+                        || pair.getAccountTransaction() != cash || pair.getPortfolio() != target || owners.get(other) != target
+                        || pair.getPortfolioTransaction() != other || pair.getPortfolioTransaction().getType() != PortfolioTransaction.Type.BUY
+                        || other.getSecurity() != security || other.getShares() != m.shares()
+                        || other.getUnitSum(Unit.Type.FEE).getAmount() != m.fees()
+                        || other.getUnitSum(Unit.Type.TAX).getAmount() != m.taxes())
+            return false;
+        var amounts = other.getUnits().filter(unit -> unit.getType() == Unit.Type.GROSS_VALUE).toList();
+        if (amounts.size() != 1)
+            return false;
+        var gross = amounts.getFirst();
+        return gross.getAmount().equals(Money.of(m.currency(), m.amount() - m.fees() - m.taxes()))
+                        && gross.getForex() != null && gross.getForex().getAmount() > 0
+                        && gross.getForex().getCurrencyCode().equals(security.getCurrencyCode())
+                        && gross.getExchangeRate() != null && gross.getExchangeRate().signum() > 0
+                        && Unit.isWithinRoundingTolerance(gross.getAmount(), gross.getForex(), gross.getExchangeRate());
     }
 
     private static BigDecimal rate(Movement m)
