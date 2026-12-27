@@ -72,8 +72,8 @@ public class McpToolsDriftTest
     @Test
     public void testAllToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(23));
-        assertThat(McpTools.listPayload().size(), is(23));
+        assertThat(McpTools.all(), hasSize(24));
+        assertThat(McpTools.listPayload().size(), is(24));
     }
 
     @Test
@@ -270,7 +270,7 @@ public class McpToolsDriftTest
 
         assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument",
                         "pp_create_instrument", "pp_create_transaction", "pp_replace_transaction",
-                        "pp_delete_transaction", "pp_apply_transactions"))));
+                        "pp_delete_transaction", "pp_apply_transactions", "pp_reclassify_option_premiums"))));
     }
 
     @Test

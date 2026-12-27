@@ -68,7 +68,7 @@ carries an `Origin` header is rejected — a web page cannot reach this API, by 
 
 ## The MCP endpoint
 
-`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering 23 of the
+`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering 24 of the
 operations above as named tools. Point a client at `http://127.0.0.1:5712/mcp` and give it an
 `Authorization: Bearer …` header — **Add client** assembles both, at the one moment the token
 exists. Same switch, same port, same tokens; there is nothing extra to install.
@@ -94,6 +94,34 @@ Use `option-premium` for received premiums and `option-premium-charge` for a buy
 are separate fee entries. The [compatibility notes](../docs/option-premiums.md) apply to API writes too.
 Never count a separate option trade and these cash entries for the same payment.
 
+API 1.2.0 adds `pp_reclassify_option_premiums`. Reconcile each booking against a broker
+statement. Supply the original UUID, cash account UUID, local timestamp, type, absolute amount,
+currency, exact nonblank note and a statement reference. The server checks the current booking
+and binds the reference to the preview. It cannot verify the statement on the caller's behalf.
+A note alone cannot establish that a payment was an option premium.
+
+```json
+{
+  "dryRun": true,
+  "transactions": [{
+    "uuid": "8b990dca-f8d8-4355-8058-619f8c56df81",
+    "account": "14d425d8-c7fb-403f-8590-34de47b01356",
+    "date": "2025-03-05T13:40",
+    "type": "interest-charge",
+    "amount": {"currency": "USD", "value": 45.25},
+    "note": "Buy to close",
+    "evidence": "Sample statement, line 7"
+  }]
+}
+```
+
+Check every `fromType` and `toType` in the preview. To apply, repeat the same ordered list with
+`dryRun: false` and the returned `previewId` within 15 minutes. A newer preview of either batch
+type supersedes it. The server rechecks the full list and changes every selected entry in place
+or none. Interest credits become premiums received and charges become premiums paid. UUIDs,
+notes, source fields and balances stay intact. The evidence reference stays out of the ledger.
+Entries with links, securities, shares, ex-dates, taxes, fees or currency conversions are rejected.
+
 ## Stored transactions
 
 This experimental extension supports the same file sharing, pairing and editing locks as instrument
@@ -108,6 +136,7 @@ not prove the change was persisted.
 | `pp_create_instrument` | `POST /instruments` | Create an instrument after checking identifiers |
 | `pp_create_transaction` | `POST /transactions` | Insert a single booking with a caller-provided UUID |
 | `pp_apply_transactions` | `POST /transaction-batches` | Preview or insert 1–200 new transactions |
+| `pp_reclassify_option_premiums` | `POST /option-premium-reclassifications` | Preview or reclassify 1–200 verified interest entries |
 | `pp_replace_transaction` | `PUT /transactions/{uuid}` | Replace all fields of a transaction of the same type, preserving both identities |
 | `pp_delete_transaction` | `DELETE /transactions/{uuid}` | Remove the transaction and its linked side |
 
@@ -168,8 +197,8 @@ named by the `referenceCashAccount` field.
 ## Endpoints
 
 All list responses are an envelope — `{"items": [...]}`, never a bare array — so that fields beside
-`items` can be added later without breaking clients. A list response is always complete: v1 has no
-pagination and will not start truncating results. Any later paging must be opt-in by the caller.
+`items` can be added later without breaking clients. The transaction list is paginated. Follow
+`nextOffset` until absent before reconciling individual transactions against a statement.
 
 ### `GET /v1/files` — the files you may address
 
@@ -267,6 +296,7 @@ save.
 | 409 | `file-not-open` | file is enabled but not currently open — a human has to open it |
 | 409 | `ambiguous-alias` | alias matches several records; use the UUID |
 | 409 | `delete-blocked` | instrument is referenced by transactions or plans |
+| 409 | `stale-preview` | a matching current preview is required. Review a fresh preview before applying |
 | 422 | `validation` | one or more fields rejected; see `errors` |
 | 423 | `user-interaction` | a dialog is open in the app — **retry**, see `Retry-After` |
 | 429 | `pairing-pending` | another pairing request awaits the user — retry after `Retry-After` |

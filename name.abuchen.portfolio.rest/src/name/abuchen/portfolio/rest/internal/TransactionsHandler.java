@@ -886,7 +886,7 @@ public final class TransactionsHandler
         return element.getAsString();
     }
 
-    private static LocalDateTime readDateTime(JsonObject body, String field, List<ApiException.FieldError> errors,
+    static LocalDateTime readDateTime(JsonObject body, String field, List<ApiException.FieldError> errors,
                     boolean required)
     {
         var element = body.get(field);
@@ -935,7 +935,7 @@ public final class TransactionsHandler
         return code;
     }
 
-    private static Long readMoney(JsonObject body, String field, String expectedCurrency,
+    static Long readMoney(JsonObject body, String field, String expectedCurrency,
                     List<ApiException.FieldError> errors, boolean required)
     {
         var element = body.get(field);

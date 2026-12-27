@@ -17,6 +17,7 @@ import name.abuchen.portfolio.rest.internal.HoldingsHandler;
 import name.abuchen.portfolio.rest.internal.InstrumentChangeLog;
 import name.abuchen.portfolio.rest.internal.InstrumentPerformanceHandler;
 import name.abuchen.portfolio.rest.internal.OpenApiHandler;
+import name.abuchen.portfolio.rest.internal.OptionPremiumReclassification;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
 import name.abuchen.portfolio.rest.internal.PortfoliosHandler;
@@ -173,6 +174,9 @@ public final class ApiRoutes
                         (file, req) -> Response.json(201, TransactionService.create(file.getClient(), parseObject(req)))));
         router.add("POST", "/v1/files/{file}/transaction-batches", write(resolver, host,
                         (file, req) -> Response.json(200, TransactionService.batch(file.getClient(), parseObject(req)))));
+        router.add("POST", "/v1/files/{file}/option-premium-reclassifications", write(resolver, host,
+                        (file, req) -> Response.json(200,
+                                        OptionPremiumReclassification.apply(file.getClient(), parseObject(req)))));
         router.add("PUT", "/v1/files/{file}/transactions/{uuid}", write(resolver, host,
                         (file, req) -> Response.json(200, TransactionsHandler.replace(file.getClient(),
                                         req.pathParam("uuid"), parseObject(req)))));

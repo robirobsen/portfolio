@@ -2228,6 +2228,138 @@
           "wire": "previewId"
         }
       ]
+    },
+    {
+      "name": "pp_reclassify_option_premiums",
+      "operationId": "reclassifyOptionPremiums",
+      "method": "POST",
+      "pathTemplate": "/v1/files/{file}/option-premium-reclassifications",
+      "description": "Reclassify selected plain interest credits as option premiums and interest charges as premium payments. First reconcile each line against a broker statement. Never infer a premium from a note alone. Preview with dryRun true and review before applying. Preserves transaction IDs and balances in memory. Requires the extended desktop build.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "File ID or alias from pp_list_files."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "First validate with true. Only set false for an approved batch."
+          },
+          "transactions": {
+            "type": "array",
+            "description": "1 to 200 existing, individually verified cash entries. Omit genuine interest, fees and taxes.",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "uuid": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Existing cash transaction UUID."
+                },
+                "account": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Existing cash account UUID from owner.uuid."
+                },
+                "date": {
+                  "type": "string",
+                  "description": "Exact local booking date and time as returned by pp_get_transaction."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "interest",
+                    "interest-charge"
+                  ],
+                  "description": "Existing type. Determines the payment direction."
+                },
+                "amount": {
+                  "type": "object",
+                  "description": "Absolute amount from the original transaction.",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "description": "Original account currency."
+                    },
+                    "value": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "multipleOf": 0.01,
+                      "description": "Positive amount in major units, even for an interest charge."
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact nonblank booking note, including spaces."
+                },
+                "evidence": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nonblank broker statement reference. Verified by the caller, bound to the preview and never written to the booking."
+                }
+              },
+              "required": [
+                "uuid",
+                "account",
+                "date",
+                "type",
+                "amount",
+                "note",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "previewId": {
+            "type": "string",
+            "description": "Omit for dryRun true. Required on submission. Supply the returned previewId with the same transactions within 15 minutes. A new preview or a changed ledger invalidates it."
+          }
+        },
+        "required": [
+          "file",
+          "dryRun",
+          "transactions"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "dryRun",
+          "where": "body",
+          "wire": "dryRun"
+        },
+        {
+          "arg": "transactions",
+          "where": "body",
+          "wire": "transactions"
+        },
+        {
+          "arg": "previewId",
+          "where": "body",
+          "wire": "previewId"
+        }
+      ]
     }
   ]
 }

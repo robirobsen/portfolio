@@ -96,9 +96,9 @@ public final class McpEnvelope
                         ? "Portfolio Performance accepted the call and returned nothing to show for it."
                         : payload.toString());
 
-        var preview = "pp_apply_transactions".equals(tool.name()) && payload.isJsonObject()
+        var preview = tool.declaredArguments().contains("dryRun") && payload.isJsonObject()
                         && payload.getAsJsonObject().has("dryRun") && payload.getAsJsonObject().get("dryRun").getAsBoolean();
-        var notes = preview ? List.of("Preview only. No transactions were inserted.") : notesFor(tool, found);
+        var notes = preview ? List.of("Preview only. No transactions were changed.") : notesFor(tool, found);
         if (!notes.isEmpty())
             sections.add(notes.stream().map(note -> "- " + note).reduce((a, b) -> a + "\n" + b).orElseThrow());
 

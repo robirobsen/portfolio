@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -61,6 +62,23 @@ record TransactionPreview(String id, Instant expires, String input, List<Stamp> 
             return out;
         }
         return input;
+    }
+
+    static JsonArray entries(JsonObject body)
+    {
+        var dryRun = body.get("dryRun");
+        var entries = body.get("transactions");
+        if (!Set.of("transactions", "dryRun", "previewId").containsAll(body.keySet()))
+            throw ApiException.badRequest("Only transactions, dryRun and previewId are allowed");
+        if (dryRun == null || !dryRun.isJsonPrimitive() || !dryRun.getAsJsonPrimitive().isBoolean())
+            throw ApiException.badRequest("dryRun must be true or false");
+        if (entries == null || !entries.isJsonArray() || entries.getAsJsonArray().isEmpty()
+                        || entries.getAsJsonArray().size() > 200)
+            throw ApiException.badRequest("Expected between 1 and 200 transactions");
+
+        if (dryRun.getAsBoolean() && body.has("previewId"))
+            throw ApiException.badRequest("Omit previewId when requesting a preview");
+        return entries.getAsJsonArray();
     }
 
     static String remember(Client client, JsonElement entries)

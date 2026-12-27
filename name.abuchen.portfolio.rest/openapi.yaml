@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Portfolio Performance REST API
-  version: 1.1.0
+  version: 1.2.0
   license:
     name: Eclipse Public License 1.0
     identifier: EPL-1.0
@@ -126,10 +126,9 @@ info:
 
     ## Methods
 
-    A path serves only the methods listed for it in this document; the only
-    `POST` endpoint is the pairing request — v1 has **no create endpoints for
-    portfolio data**. Calling any method that a path does not list returns
-    `405 method-not-allowed`.
+    A path serves only the methods listed for it in this document. Calling any
+    other method returns `405 method-not-allowed`. File-scoped `POST` operations
+    can create instruments and transactions or reclassify existing transactions.
 
     ## Query parameters
 
@@ -159,8 +158,9 @@ info:
 
     ## Writes are not saved
 
-    A write (`PATCH`, `DELETE`) mutates the **in-memory** file and marks it dirty,
-    exactly as if the user had edited it in the UI. The change is visible
+    File edits (`POST`, `PUT`, `PATCH`, `DELETE`) mutate the **in-memory** file
+    and mark it dirty. A preview with `dryRun: true` leaves the file untouched.
+    A successful edit is visible
     immediately, but **there is no save endpoint** — only the user saves the file
     (or discards the change by closing without saving).
 
@@ -271,7 +271,7 @@ paths:
               examples:
                 default:
                   value:
-                    apiVersion: "1.1.0"
+                    apiVersion: "1.2.0"
                     applicationVersion: "0.87.1"
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -850,6 +850,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TransactionReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/files/{file}/option-premium-reclassifications:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    post:
+      operationId: reclassifyOptionPremiums
+      tags: [Transactions]
+      summary: Reclassify verified interest entries as option premiums
+      description: |
+        Check each selected cash entry against a broker statement before requesting
+        a preview. The server verifies the booking fields against the open file.
+        It cannot verify the external statement. Only plain interest entries without
+        linked transactions, securities, shares, ex-dates, taxes, fees or FX qualify.
+        A credit becomes option-premium and a charge becomes option-premium-charge.
+        Preview with dryRun true. To apply, send the same entries and the returned
+        previewId with dryRun false. A successful write changes only the type and
+        modification time of each original transaction. No file is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionPremiumBatch"
+      responses:
+        "200":
+          description: Reclassify verified interest entries as option premiums
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OptionPremiumReceipt"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2528,6 +2574,97 @@ components:
           description: Omitted when not set.
 
 
+    OptionPremiumBatch:
+      type: object
+      additionalProperties: false
+      required: [dryRun, transactions]
+      properties:
+        dryRun:
+          type: boolean
+          description: Preview first. When false, recheck all entries and apply together.
+        previewId:
+          type: string
+          format: uuid
+          description: |
+            Omit on preview. Required on submission within 15 minutes. A new
+            batch preview, a changed ledger or reopening the file invalidates it.
+        transactions:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/OptionPremiumCandidate"
+    OptionPremiumCandidate:
+      type: object
+      additionalProperties: false
+      required: [uuid, account, date, type, amount, note, evidence]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          description: Existing cash transaction UUID. May occur only once in the batch.
+        account:
+          type: string
+          format: uuid
+          description: Cash account UUID from owner.uuid.
+        date:
+          type: string
+          description: Exact local booking date and time. A date alone means midnight.
+        type:
+          type: string
+          enum: [interest, interest-charge]
+          description: Current type. Determines payment direction.
+        amount:
+          type: object
+          additionalProperties: false
+          required: [currency, value]
+          properties:
+            currency:
+              type: string
+              description: Original account currency.
+            value:
+              type: number
+              exclusiveMinimum: 0
+              multipleOf: 0.01
+              description: Absolute amount in major units, even for interest charges.
+        note:
+          type: string
+          minLength: 1
+          description: Exact nonblank booking note including spaces.
+        evidence:
+          type: string
+          minLength: 1
+          description: Broker statement reference verified by the caller. Bound to the preview only.
+    OptionPremiumReceipt:
+      type: object
+      required: [dryRun, changed, items]
+      properties:
+        dryRun:
+          type: boolean
+        changed:
+          type: integer
+          description: Zero for a preview. Otherwise the number of updated transactions.
+        previewId:
+          type: string
+          format: uuid
+          description: Single-use identifier returned only on preview.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OptionPremiumChange"
+    OptionPremiumChange:
+      type: object
+      required: [uuid, fromType, toType]
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        fromType:
+          type: string
+          enum: [interest, interest-charge]
+        toType:
+          type: string
+          enum: [option-premium, option-premium-charge]
     TransactionBatch:
       type: object
       additionalProperties: false
@@ -3055,12 +3192,10 @@ components:
             below; note especially that a **404 never distinguishes** an unknown
             file from a file that exists but is not enabled, that
             `no-activity-in-period` is the one 404 that says the addressed entity
-            *does* exist, and that the three
-            **409** kinds each call for a different response:
-            `file-not-open` (a human must open the file), `ambiguous-alias` (retry
-            with the `id`), `delete-blocked` (give up — the instrument is referenced).
+            *does* exist. For **409** inspect the problem type. In particular,
+            `stale-preview` requires a fresh preview and review before submission.
             `method-not-allowed` (405) is returned for any method a path does not
-            list; v1 has no create endpoints.
+            list.
 
             **Open set:** new problem types may be added within v1. Treat an
             unknown `type` by its HTTP `status`.
@@ -3170,9 +3305,11 @@ components:
       description: |
         The addressed file or entity cannot serve the request in its current state:
         `file-not-open` (enabled but not open — a human must open it),
-        `ambiguous-alias` (the alias matches several records — use the `id`), or, on
-        delete, `delete-blocked` (the instrument is referenced by transactions or
-        plans).
+        `ambiguous-alias` (the alias matches several records — use the `id`),
+        `delete-blocked` (the instrument is referenced by transactions or plans),
+        `duplicate-uuid` or `instrument-exists` (check the existing record),
+        `unsupported-entry` (the change cannot preserve the linked entry) or
+        `stale-preview` (run and review a new preview).
       content:
         application/problem+json:
           schema:

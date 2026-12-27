@@ -3,16 +3,21 @@ package name.abuchen.portfolio.rest;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.sameInstance;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.junit.After;
@@ -21,12 +26,15 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import name.abuchen.portfolio.junit.AccountBuilder;
 import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.junit.SecurityBuilder;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransaction.Type;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.SaveFlag;
@@ -239,6 +247,106 @@ public class TransactionHttpTest
         assertThat(reopened.getAccounts().get(1).getCurrentAmount(LocalDateTime.MAX), is(7275L));
         call("pp_apply_transactions", "sample", request.toString(), true, true);
         assertThat(reopened.getAllTransactions().size(), is(4));
+    }
+
+    @Test
+    public void testOptionPremiumReclassificationThroughMcp() throws Exception
+    {
+        var tool = "pp_reclassify_option_premiums";
+        var route = "/v1/files/sample/option-premium-reclassifications";
+        var request = new JsonObject();
+        var rows = new JsonArray();
+        request.add("transactions", rows);
+        request.addProperty("dryRun", true);
+        var account = client.getAccounts().get(1);
+        var date = LocalDateTime.parse("2025-03-05T13:40:01");
+        var interest = new AccountTransaction(date, "USD", 75, null, Type.INTEREST);
+        account.addTransaction(interest);
+        var originals = new ArrayList<AccountTransaction>();
+        for (int i = 0; i < 134; i++)
+        {
+            var credit = i % 2 == 0;
+            var tx = new AccountTransaction(date.plusMinutes(i), "USD", 1000 + i, null,
+                            credit ? Type.INTEREST : Type.INTEREST_CHARGE);
+            tx.setNote("  Sample " + i + "  ");
+            tx.setSource("broker.pdf");
+            account.addTransaction(tx);
+            originals.add(tx);
+
+            var row = new JsonObject();
+            row.addProperty("uuid", tx.getUUID());
+            row.addProperty("account", usd);
+            row.addProperty("date", tx.getDateTime().toString());
+            row.addProperty("type", credit ? "interest" : "interest-charge");
+            row.addProperty("note", tx.getNote());
+            row.addProperty("evidence", "statement line " + i);
+            var amount = new JsonObject();
+            amount.addProperty("currency", "USD");
+            amount.addProperty("value", BigDecimal.valueOf(tx.getAmount(), 2));
+            row.add("amount", amount);
+            rows.add(row);
+        }
+        var balance = account.getCurrentAmount(LocalDateTime.MAX);
+        var dirty = new AtomicInteger();
+        client.addPropertyChangeListener("dirty", event -> dirty.incrementAndGet());
+        send(route, request.toString(), false, 401);
+        call(tool, "sample", request.toString(), false, true);
+        registry.setEnabled(files.getFirst().getPath(), false);
+        send(route, request.toString(), true, 404);
+        call(tool, "sample", request.toString(), true, true);
+        registry.setEnabled(files.getFirst().getPath(), true);
+
+        var text = call(tool, "sample", request.toString(), true, false);
+        assertThat(text, containsString("Preview only"));
+        assertThat(text, not(containsString("not saved to disk")));
+        var preview = JsonParser.parseString(text.split("\n", 2)[0]).getAsJsonObject();
+        assertThat(preview.get("changed").getAsInt(), is(0));
+        assertThat(preview.getAsJsonArray("items").size(), is(rows.size()));
+        request.addProperty("dryRun", false);
+        request.add("previewId", preview.get("previewId"));
+        host.setUserEditing(true);
+        send(route, request.toString(), true, 423);
+        call(tool, "sample", request.toString(), true, true);
+        host.setUserEditing(false);
+        assertThat(dirty.get(), is(0));
+        assertThat(originals.getFirst().getType(), is(Type.INTEREST));
+        assertThat(originals.getLast().getType(), is(Type.INTEREST_CHARGE));
+
+        var receipt = call(tool, "sample", request.toString(), true, false);
+        assertThat(receipt, containsString("not saved to disk"));
+        var result = JsonParser.parseString(receipt.split("\n", 2)[0]).getAsJsonObject();
+        assertThat(result.get("changed").getAsInt(), is(rows.size()));
+        assertThat(result.get("items"), is(preview.get("items")));
+        assertThat(result.has("previewId"), is(false));
+        call(tool, "sample", request.toString(), true, true);
+        assertThat(dirty.get(), is(1));
+        assertThat(account.getCurrentAmount(LocalDateTime.MAX), is(balance));
+        assertThat(interest.getType(), is(Type.INTEREST));
+        assertThat(host.hasAccessedOutsideUIThread(), is(false));
+
+        var file = tempFolder.newFile("reclassified.portfolio");
+        ClientFactory.saveAs(client, file, null, EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
+        var reopened = ClientFactory.load(file, null, new NullProgressMonitor()).getAccounts().get(1);
+        assertThat(reopened.getCurrentAmount(LocalDateTime.MAX), is(balance));
+        assertThat(reopened.getTransactions().size(), is(rows.size() + 1));
+        assertThat(reopened.getTransactions().getFirst().getType(), is(Type.INTEREST));
+        for (int i = 0; i < rows.size(); i++)
+        {
+            var row = rows.get(i).getAsJsonObject();
+            var change = result.getAsJsonArray("items").get(i).getAsJsonObject();
+            var tx = reopened.getTransactions().get(i + 1);
+            var credit = i % 2 == 0;
+            assertThat(account.getTransactions().get(i + 1), sameInstance(originals.get(i)));
+            assertThat(change.get("fromType"), is(row.get("type")));
+            assertThat(change.get("toType").getAsString(), is(credit ? "option-premium" : "option-premium-charge"));
+            assertThat(change.get("uuid"), is(row.get("uuid")));
+            assertThat(tx.getUUID(), is(row.get("uuid").getAsString()));
+            assertThat(tx.getType(), is(credit ? Type.OPTION_PREMIUM : Type.OPTION_PREMIUM_CHARGE));
+            assertThat(tx.getNote(), is(row.get("note").getAsString()));
+            assertThat(tx.getSource(), is("broker.pdf"));
+            assertThat(tx.getAmount(), is(1000L + i));
+            assertThat(tx.getDateTime(), is(date.plusMinutes(i)));
+        }
     }
 
     private JsonObject get(String uuid) throws Exception

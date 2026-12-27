@@ -78,7 +78,8 @@ public class OpenApiSpecDriftTest
                     "TradesResponse.grouping", "TradesResponse.status", "Performance.costMethod",
                     "InstrumentPerformanceContext.costMethod", "InstrumentPerformanceContext.taxesAndFees",
                     "InstrumentPerformanceContext.metrics", "TransactionInput.type", "Transaction.owner",
-                    "Transaction.counterOwner");
+                    "Transaction.counterOwner", "OptionPremiumCandidate.type", "OptionPremiumChange.fromType",
+                    "OptionPremiumChange.toType");
 
     private IEclipsePreferences node;
 
