@@ -22,6 +22,7 @@ import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.money.Money;
@@ -74,6 +75,8 @@ import name.abuchen.portfolio.money.Money;
 
         // determine type (if not explicitly given by import)
         var type = inferType(rawValues, field2column, security, amount);
+        if (type.isReserve() && ReserveLedger.isConfigured(getClient()))
+            throw new ParseException(MessageFormat.format(Messages.MsgCheckInvalidTransactionType, type), 0);
 
         // extract remaining fields
         var date = getDate(FieldCode.DATE, FieldCode.TIME, rawValues, field2column);

@@ -16,6 +16,7 @@ import org.eclipse.e4.ui.workbench.modeling.EModelService;
 
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
@@ -60,8 +61,11 @@ public class NewTransactionMenuContribution
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.INTEREST_CHARGE));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.OPTION_PREMIUM));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.OPTION_PREMIUM_CHARGE));
-        items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.RESERVE_BUILD));
-        items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.RESERVE_RELEASE));
+        if (!ReserveLedger.isConfigured(portfolioPart.getClient()))
+        {
+            items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.RESERVE_BUILD));
+            items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.RESERVE_RELEASE));
+        }
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.FEES));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.FEES_REFUND));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.TAXES));

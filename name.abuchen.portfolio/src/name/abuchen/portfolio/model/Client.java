@@ -31,7 +31,8 @@ public class Client
         String WATCHLISTS = "watchlists"; //$NON-NLS-1$
     }
 
-    public static final int CURRENT_VERSION = 72;
+    public static final int CURRENT_VERSION = 73;
+    private static final int VERSION_BEFORE_RESERVE_LEDGER = 72;
     private static final int VERSION_BEFORE_RESERVES = 71;
     private static final int VERSION_BEFORE_OPTION_PREMIUMS = 70;
     public static final int VERSION_WITH_CURRENCY_SUPPORT = 29;
@@ -135,6 +136,9 @@ public class Client
         if (modelVersion != CURRENT_VERSION)
             return modelVersion;
 
+        if (ReserveLedger.isConfigured(this))
+            return CURRENT_VERSION;
+
         // Require only the version necessary for the types actually present.
         int required = VERSION_BEFORE_OPTION_PREMIUMS;
         for (Account account : accounts)
@@ -142,7 +146,7 @@ public class Client
             for (AccountTransaction transaction : account.getTransactions())
             {
                 if (transaction.getType().isReserve())
-                    return CURRENT_VERSION;
+                    return VERSION_BEFORE_RESERVE_LEDGER;
                 if (transaction.getType().isOptionPremium())
                     required = VERSION_BEFORE_RESERVES;
             }

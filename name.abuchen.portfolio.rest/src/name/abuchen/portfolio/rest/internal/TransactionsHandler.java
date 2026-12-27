@@ -23,6 +23,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionFactory;
@@ -394,6 +395,9 @@ public final class TransactionsHandler
         var shares = readShares(body, errors);
         var exDate = readDateTime(body, "exDate", errors, false);
 
+        if (type.isReserve() && ReserveLedger.isConfigured(client))
+            errors.add(new ApiException.FieldError("type", "not-applicable",
+                            "This file calculates reserves automatically. Manual reserve transactions are disabled."));
         checkCashApplicability(type, body, shares, fees, taxes, errors);
         var gross = checkCashAmounts(type, amount, fees, taxes, grossAmount, errors);
         var forex = readForex(body, security, currency, gross, errors);

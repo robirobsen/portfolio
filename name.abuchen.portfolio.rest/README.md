@@ -95,7 +95,13 @@ transactions on an explicitly selected account. Supply positive amounts in accou
 Use a dedicated internal account, not the broker cash account. Booking a reserve changes
 the balance of that account and the value reported for any group that includes it.
 No offsetting transaction, broker trade or interest booking is generated. Do not book a
-second copy of an existing reserve. Reserves require the RM Edition file format 72.
+second copy of an existing reserve. These manual transactions require RM Edition file format 72.
+
+Files with an automatic reserve plan (format 73) track requirements separately from cash.
+REST and MCP reject both manual reserve types for these files, including batch previews and
+the application of previously previewed batches. The API reports a validation error on
+`type` (HTTP 422 for REST). Record actual cash movements and update the position statement
+to recalculate the requirement.
 
 ## Option premiums
 

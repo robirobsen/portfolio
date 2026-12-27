@@ -135,6 +135,7 @@ public final class DerivativeLedger
         // A portfolio referenced by an older statement may since have been
         // deleted. Only its as-of date matters when replacing that statement.
         require(previous == null || !data.asOf().isBefore(decode(previous).asOf()));
+        ReserveLedger.recordStatement(client, data);
         client.setProperty(PROPERTY, json);
     }
 
@@ -183,7 +184,7 @@ public final class DerivativeLedger
         return json;
     }
 
-    private static Snapshot decode(String json)
+    /* package */ static Snapshot decode(String json)
     {
         require(json != null && json.length() <= MAX_JSON_LENGTH);
         try (var reader = new JsonReader(new StringReader(json)))

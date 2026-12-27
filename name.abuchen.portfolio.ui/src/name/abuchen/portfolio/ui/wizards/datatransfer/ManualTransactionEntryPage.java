@@ -25,6 +25,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.ui.Messages;
@@ -254,6 +255,9 @@ public class ManualTransactionEntryPage extends AbstractWizardPage
         var moreMenu = new Menu(moreButton);
         for (TransactionType type : MORE_TYPES)
         {
+            if (type.typeParam instanceof AccountTransaction.Type at && at.isReserve() && ReserveLedger.isConfigured(client))
+                continue;
+
             var item = new MenuItem(moreMenu, SWT.PUSH);
             item.setText(type.label);
             item.addListener(SWT.Selection, e -> openDialog(type));

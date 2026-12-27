@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
+import jakarta.inject.Inject;
+
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -17,6 +19,8 @@ import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
@@ -29,12 +33,18 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.DerivativeLedger;
 import name.abuchen.portfolio.model.DerivativeLedger.Snapshot;
 import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.ReserveLedger;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 
 public final class DerivativeView extends AbstractFinanceView
 {
+    @Inject
+    private ExchangeRateProviderFactory factory;
+
+    private ReserveOverview reserves;
     private Combo portfolio;
     private Label status;
     private DerivativeTable table;
@@ -74,8 +84,15 @@ public final class DerivativeView extends AbstractFinanceView
 
         status = new Label(header, SWT.WRAP);
         GridDataFactory.fillDefaults().span(3, 1).grab(true, false).hint(350, SWT.DEFAULT).applyTo(status);
-        table = new DerivativeTable(body);
-        GridDataFactory.fillDefaults().grab(true, true).applyTo(table.getViewer().getControl());
+        reserves = new ReserveOverview(body);
+        var tabs = new CTabFolder(body, SWT.BORDER);
+        GridDataFactory.fillDefaults().grab(true, true).applyTo(tabs);
+        table = new DerivativeTable(tabs);
+        var positions = new CTabItem(tabs, SWT.NONE);
+        positions.setText(Messages.DerivativePositions);
+        positions.setControl(table.getViewer().getControl());
+        tabs.setSelection(0);
+        reserves.createHistory(tabs);
         notifyModelUpdated();
         return body;
     }
@@ -134,6 +151,7 @@ public final class DerivativeView extends AbstractFinanceView
         String empty = invalid ? Messages.DerivativeError : Messages.DerivativeEmpty;
         status.setText(snapshot == null ? empty : describe(snapshot, rows.size()));
         status.requestLayout();
+        reserves.refresh(getClient(), factory, portfolios, selected, snapshot);
     }
 
     private static String describe(Snapshot data, int count)
@@ -167,6 +185,13 @@ public final class DerivativeView extends AbstractFinanceView
 
     private boolean confirmImport(Snapshot previous, Snapshot data)
     {
+        var plan = ReserveLedger.read(getClient());
+        if (plan != null && !data.asOf().isAfter(plan.cutoff()) && !data.equals(previous))
+        {
+            MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle,
+                            Messages.DerivativeOlder + " " + Values.Date.format(plan.cutoff())); //$NON-NLS-1$
+            return false;
+        }
         if (previous != null && data.asOf().isBefore(previous.asOf()))
         {
             MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle, Messages.DerivativeOlder);

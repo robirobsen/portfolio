@@ -2321,6 +2321,8 @@ components:
           `interest` and `option-premium`. These are the dialogs' rules, not the model's — the model
           would accept a unit on anything.
         - `exDate` requires a dividend and must not be after `date`.
+        - Files with automatic reserve calculation reject `reserve-build` and
+          `reserve-release` as `not-applicable` on `type`. This also applies to batches.
 
         **`buy` / `sell`** need `portfolio`, `account`, `security` and `shares`,
         and may carry `fees`, `taxes` and the optional

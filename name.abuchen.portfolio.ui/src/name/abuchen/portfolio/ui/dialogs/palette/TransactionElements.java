@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.dialogs.palette.CommandPalettePopup.Element;
@@ -122,6 +123,9 @@ import name.abuchen.portfolio.ui.selection.SelectionService;
                         AccountTransaction.Type.RESERVE_RELEASE, //
                         AccountTransaction.Type.DIVIDENDS))
         {
+            if (type.isReserve() && ReserveLedger.isConfigured(part.getClient()))
+                continue;
+
             elements.add(new AccountTransactionElement(AccountTransactionDialog.class, type, selection));
         }
 

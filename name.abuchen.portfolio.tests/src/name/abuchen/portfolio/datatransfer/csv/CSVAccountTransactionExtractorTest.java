@@ -659,6 +659,12 @@ public class CSVAccountTransactionExtractorTest
         var format = new EnumMapFormat<>(Type.class);
         assertThat(format.parseObject(Type.RESERVE_BUILD.toString()), is(Type.RESERVE_BUILD));
         assertThat(format.parseObject(Type.RESERVE_RELEASE.toString()), is(Type.RESERVE_RELEASE));
+
+        var automatic = new Client();
+        automatic.setProperty("name.abuchen.portfolio.reserve.v1", "{}");
+        var blocked = new CSVAccountTransactionExtractor(automatic);
+        assertThat(blocked.extract(0, rows, fields, errors), empty());
+        assertThat(errors.size(), is(2));
     }
 
     @Test

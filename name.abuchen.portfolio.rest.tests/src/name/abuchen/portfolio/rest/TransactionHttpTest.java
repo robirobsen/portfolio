@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -37,6 +38,8 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransaction.Type;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.DerivativeLedger;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.rest.spi.OpenFile;
 import name.abuchen.portfolio.rest.testsupport.FakeHost;
@@ -247,6 +250,52 @@ public class TransactionHttpTest
             assertThat(get(release).getAsJsonObject("value").get("value").getAsDouble(), is(25.25));
             assertThat(reopened.getAccounts().get(1).getCurrentAmount(LocalDateTime.MAX), is(-10000L));
         }
+    }
+
+    @Test
+    public void testAutomaticReservesRejectManualCashEntriesIncludingPreviouslyPreviewedBatches() throws Exception
+    {
+        var batchPath = "/v1/files/sample/transaction-batches";
+        var build = """
+                        {"uuid":"%s","type":"reserve-build","account":"%s","date":"2025-03-01",
+                         "amount":{"value":15,"currency":"USD"}}
+                        """.formatted(UUID.randomUUID(), usd);
+        var release = build.replace("reserve-build", "reserve-release");
+        var batch = JsonParser.parseString("""
+                        {"dryRun":true,"transactions":[%s,%s]}
+                        """.formatted(fee(), build)).getAsJsonObject();
+        var preview = send(batchPath, batch.toString(), true, 200);
+
+        var portfolio = new PortfolioBuilder(client.getAccounts().get(1)).addTo(client);
+        var internal = new AccountBuilder("USD").addTo(client);
+        var day = LocalDate.of(2025, 2, 1);
+        var tx = new AccountTransaction(day.atStartOfDay(), "USD", 100_00, null, Type.RESERVE_BUILD);
+        internal.addTransaction(tx);
+        var entry = new ReserveLedger.Entry(tx.getUUID(), day, day, "", 100_00, 100_00, 100_00, 0);
+        var position = new DerivativeLedger.Position(portfolio.getUUID(), "EX", day.plusMonths(3), "PUT",
+                        BigDecimal.ONE, "USD", -1, 100, null);
+        var statement = new DerivativeLedger.Snapshot(day, List.of(position));
+        DerivativeLedger.store(client, statement);
+        var plan = new ReserveLedger.Plan(portfolio.getUUID(), List.of(usd), "USD", List.of(entry), List.of(statement));
+        ReserveLedger.migrate(client, internal, plan);
+
+        for (var body : List.of(build, release))
+        {
+            assertThat(send(TRANSACTIONS, body, true, 422).toString(), containsString("not-applicable"));
+            assertThat(call("pp_create_transaction", "sample", body, true, true),
+                            containsString("reserves automatically"));
+        }
+
+        assertThat(call("pp_apply_transactions", "sample", batch.toString(), true, true),
+                        containsString("transactions/1/type"));
+        batch.addProperty("dryRun", false);
+        batch.add("previewId", preview.get("previewId"));
+        assertThat(send(batchPath, batch.toString(), true, 422).toString(), containsString("transactions/1/type"));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        assertThat(ReserveLedger.read(client), is(plan));
+
+        send(TRANSACTIONS, fee(), true, 201);
+        assertThat(client.getAllTransactions().size(), is(1));
     }
 
     @Test

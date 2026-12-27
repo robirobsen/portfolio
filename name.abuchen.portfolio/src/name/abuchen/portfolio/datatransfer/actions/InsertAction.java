@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.datatransfer.actions;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -8,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction;
 import name.abuchen.portfolio.datatransfer.SecurityUpdate;
 import name.abuchen.portfolio.model.Account;
@@ -19,6 +21,7 @@ import name.abuchen.portfolio.model.InvestmentPlan;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Transaction;
@@ -115,6 +118,10 @@ public class InsertAction implements ImportAction
     @Override
     public Status process(AccountTransaction transaction, Account account)
     {
+        if (transaction.getType().isReserve() && ReserveLedger.isConfigured(client))
+            return new Status(Status.Code.ERROR,
+                            MessageFormat.format(Messages.MsgCheckInvalidTransactionType, transaction.getType()));
+
         // ensure consistency (in case the user deleted the creation of the
         // security via the dialog)
         if (transaction.getSecurity() != null)

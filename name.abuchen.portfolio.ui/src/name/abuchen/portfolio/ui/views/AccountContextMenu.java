@@ -9,6 +9,7 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.ReserveLedger;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.dialogs.transactions.AccountTransactionDialog;
@@ -45,6 +46,9 @@ public class AccountContextMenu
                         AccountTransaction.Type.RESERVE_BUILD, //
                         AccountTransaction.Type.RESERVE_RELEASE))
         {
+            if (type.isReserve() && ReserveLedger.isConfigured(owner.getClient()))
+                continue;
+
             new OpenDialogAction(owner, type.toString() + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //
                             .parameters(type) //
