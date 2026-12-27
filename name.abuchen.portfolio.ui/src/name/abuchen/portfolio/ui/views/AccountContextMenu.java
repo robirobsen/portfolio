@@ -41,7 +41,9 @@ public class AccountContextMenu
                         AccountTransaction.Type.INTEREST, //
                         AccountTransaction.Type.INTEREST_CHARGE, //
                         AccountTransaction.Type.OPTION_PREMIUM, //
-                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE))
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE, //
+                        AccountTransaction.Type.RESERVE_BUILD, //
+                        AccountTransaction.Type.RESERVE_RELEASE))
         {
             new OpenDialogAction(owner, type.toString() + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //

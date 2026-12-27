@@ -52,7 +52,9 @@ public class PaymentsViewModel
         TRADES(Messages.LabelPaymentsTradeProfitLoss), //
         ALL("\u2211", EARNINGS, AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND, //$NON-NLS-1$
                         AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
-        SAVING(Messages.LabelSaving, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL);
+        SAVING(Messages.LabelSaving, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL), //
+        RESERVES(name.abuchen.portfolio.Messages.LabelReserves, AccountTransaction.Type.RESERVE_BUILD,
+                        AccountTransaction.Type.RESERVE_RELEASE);
 
         private final String label;
         private final Set<AccountTransaction.Type> types = EnumSet.noneOf(AccountTransaction.Type.class);
@@ -76,7 +78,8 @@ public class PaymentsViewModel
 
         String getVehicleColumnLabel()
         {
-            return this == INTEREST || this == OPTION_PREMIUMS ? Messages.ColumnAccount : Messages.ColumnSecurity;
+            return this == INTEREST || this == OPTION_PREMIUMS || this == RESERVES ? Messages.ColumnAccount
+                            : Messages.ColumnSecurity;
         }
 
         public boolean isAccountTxIncluded(AccountTransaction transaction)
@@ -520,6 +523,7 @@ public class PaymentsViewModel
                         break;
                     case TRADES:
                         break;
+                    case RESERVES:
                     case ALL:
                         value = transaction.getMonetaryAmount().with(converter.at(transaction.getDateTime()))
                                         .getAmount();

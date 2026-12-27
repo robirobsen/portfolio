@@ -93,6 +93,12 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
             case OPTION_PREMIUMS_ACCUMULATED:
                 values = accumulateAndToDouble(clientIndex.getOptionPremium(), Values.Amount.divider());
                 break;
+            case RESERVES:
+                values = toDouble(clientIndex.getReserve(), Values.Amount.divider());
+                break;
+            case RESERVES_ACCUMULATED:
+                values = accumulateAndToDouble(clientIndex.getReserve(), Values.Amount.divider());
+                break;
             case OPTION_PREMIUM_CHARGE:
                 values = toDouble(clientIndex.getOptionPremiumCharge(), Values.Amount.divider());
                 break;

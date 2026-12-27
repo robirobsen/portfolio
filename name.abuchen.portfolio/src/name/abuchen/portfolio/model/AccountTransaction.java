@@ -18,7 +18,8 @@ public class AccountTransaction extends Transaction
         TAXES(true), TAX_REFUND(false), //
         BUY(true), SELL(false), //
         TRANSFER_IN(false), TRANSFER_OUT(true), //
-        OPTION_PREMIUM(false), OPTION_PREMIUM_CHARGE(true);
+        OPTION_PREMIUM(false), OPTION_PREMIUM_CHARGE(true), //
+        RESERVE_BUILD(true), RESERVE_RELEASE(false);
 
         private static final ResourceBundle RESOURCES = ResourceBundle.getBundle("name.abuchen.portfolio.model.labels"); //$NON-NLS-1$
 
@@ -42,6 +43,11 @@ public class AccountTransaction extends Transaction
         public boolean isOptionPremium()
         {
             return this == OPTION_PREMIUM || this == OPTION_PREMIUM_CHARGE;
+        }
+
+        public boolean isReserve()
+        {
+            return this == RESERVE_BUILD || this == RESERVE_RELEASE;
         }
 
         @Override

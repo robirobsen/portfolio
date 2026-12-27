@@ -1241,7 +1241,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
+            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. reserve-build debits an internal reserve account and reserve-release credits it. Premiums and reserves require the extended desktop build. Use transfer for cash, security-transfer for positions.",
             "enum": [
               "deposit",
               "removal",
@@ -1249,6 +1249,8 @@
               "interest-charge",
               "option-premium",
               "option-premium-charge",
+              "reserve-build",
+              "reserve-release",
               "dividends",
               "fees",
               "fees-refund",
@@ -1613,7 +1615,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
+            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. reserve-build debits an internal reserve account and reserve-release credits it. Premiums and reserves require the extended desktop build. Use transfer for cash, security-transfer for positions.",
             "enum": [
               "deposit",
               "removal",
@@ -1621,6 +1623,8 @@
               "interest-charge",
               "option-premium",
               "option-premium-charge",
+              "reserve-build",
+              "reserve-release",
               "dividends",
               "fees",
               "fees-refund",
@@ -1997,7 +2001,7 @@
                 },
                 "type": {
                   "type": "string",
-                  "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
+                  "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. reserve-build debits an internal reserve account and reserve-release credits it. Premiums and reserves require the extended desktop build. Use transfer for cash, security-transfer for positions.",
                   "enum": [
                     "deposit",
                     "removal",
@@ -2005,6 +2009,8 @@
                     "interest-charge",
                     "option-premium",
                     "option-premium-charge",
+                    "reserve-build",
+                    "reserve-release",
                     "dividends",
                     "fees",
                     "fees-refund",

@@ -61,6 +61,27 @@ public class CheckValidTypesActionTest
     }
 
     @Test
+    public void testReserveUnitsAndSecurity()
+    {
+        var account = new Account();
+        account.setCurrencyCode("EUR");
+        for (var type : java.util.List.of(AccountTransaction.Type.RESERVE_BUILD, AccountTransaction.Type.RESERVE_RELEASE))
+        {
+            var tx = new AccountTransaction(type);
+            tx.setMonetaryAmount(Money.of("EUR", 10_00));
+            assertThat(action.process(tx, account).getCode(), is(Status.Code.OK));
+            tx.addUnit(new Unit(Unit.Type.TAX, Money.of("EUR", 1_00)));
+            assertThat(action.process(tx, account).getCode(), is(Status.Code.ERROR));
+            tx.clearUnits();
+            tx.addUnit(new Unit(Unit.Type.FEE, Money.of("EUR", 1_00)));
+            assertThat(action.process(tx, account).getCode(), is(Status.Code.ERROR));
+            tx.clearUnits();
+            tx.setSecurity(new Security("Test", "EUR"));
+            assertThat(new CheckSecurityRelatedValuesAction().process(tx, account).getCode(), is(Status.Code.ERROR));
+        }
+    }
+
+    @Test
     public void testPremiumUnitsAndSecurity()
     {
         var account = new Account();

@@ -88,7 +88,9 @@ public class DataSeriesSet
                         ClientDataSeries.OPTION_PREMIUMS, //
                         ClientDataSeries.OPTION_PREMIUMS_ACCUMULATED, //
                         ClientDataSeries.OPTION_PREMIUM_CHARGE, //
-                        ClientDataSeries.OPTION_PREMIUM_CHARGE_ACCUMULATED);
+                        ClientDataSeries.OPTION_PREMIUM_CHARGE_ACCUMULATED, //
+                        ClientDataSeries.RESERVES, //
+                        ClientDataSeries.RESERVES_ACCUMULATED);
 
         var typesWithBarChart = EnumSet.of(ClientDataSeries.DIVIDENDS, //
                         ClientDataSeries.EARNINGS, //
@@ -97,6 +99,7 @@ public class DataSeriesSet
                         ClientDataSeries.INTEREST_CHARGE, //
                         ClientDataSeries.OPTION_PREMIUMS, //
                         ClientDataSeries.OPTION_PREMIUM_CHARGE, //
+                        ClientDataSeries.RESERVES, //
                         ClientDataSeries.TAXES, //
                         ClientDataSeries.TRANSFERALS);
 
@@ -221,6 +224,15 @@ public class DataSeriesSet
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUMS_ACCUMULATED,
                         Messages.LabelAccumulatedOptionPremiums, colors.optionPremiumsAccumulatedColor().getRGB());
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.RESERVES,
+                        Messages.LabelReserveChanges, colors.reservesColor().getRGB());
+        series.setLineChart(false);
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.RESERVES_ACCUMULATED,
+                        Messages.LabelAccumulatedReserveChanges, colors.reservesAccumulatedColor().getRGB());
         availableSeries.add(series);
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUM_CHARGE,

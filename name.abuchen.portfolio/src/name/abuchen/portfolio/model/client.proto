@@ -165,6 +165,8 @@ message PTransaction {
     FEE_REFUND = 14;
     OPTION_PREMIUM = 15;
     OPTION_PREMIUM_CHARGE = 16;
+    RESERVE_BUILD = 17;
+    RESERVE_RELEASE = 18;
   }
 	
   string uuid = 1;

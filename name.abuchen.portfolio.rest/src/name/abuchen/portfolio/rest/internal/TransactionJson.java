@@ -109,6 +109,8 @@ final class TransactionJson
                 case REMOVAL -> "removal";
                 case OPTION_PREMIUM -> "option-premium";
                 case OPTION_PREMIUM_CHARGE -> "option-premium-charge";
+                case RESERVE_BUILD -> "reserve-build";
+                case RESERVE_RELEASE -> "reserve-release";
                 case INTEREST -> "interest";
                 case INTEREST_CHARGE -> "interest-charge";
                 case DIVIDENDS -> "dividends";

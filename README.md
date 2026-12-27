@@ -1,8 +1,8 @@
-# Portfolio Performance mit Buchungs-API und Optionsprämien
+# Portfolio Performance RM Edition
 
 Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance](https://github.com/portfolio-performance/portfolio). Der Zweig [integration/desktop](https://github.com/robirobsen/portfolio/tree/integration/desktop) enthält die hier beschriebenen Änderungen. [master](https://github.com/robirobsen/portfolio/tree/master) bleibt der Vergleichsstand des Originals.
 
-**Bitte nur mit einer separaten Dateikopie testen.** Sobald diese Version Optionsprämien speichert, verwendet sie das experimentelle Dateiformat 71. Ältere Programme können die Datei dann nicht mehr öffnen. Die offiziellen Downloads und Updates enthalten die Änderungen dieses Forks nicht. Es gibt hier derzeit Quellcode, kein eigenes Installationspaket.
+**Bitte nur mit einer separaten Dateikopie testen.** Dateien mit Optionsprämien benötigen mindestens Format 71. Interne Rückstellungen erfordern Format 72. Diese Formate sind experimentell. Ältere Programme können die Datei dann nicht mehr öffnen. Die offiziellen Downloads und Updates enthalten die Änderungen dieses Forks nicht. Es gibt hier derzeit Quellcode, kein eigenes Installationspaket.
 
 ## Was ist neu?
 
@@ -11,11 +11,18 @@ Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance]
 | Buchungen über REST und MCP | Buchungen lesen, anlegen, ersetzen oder löschen. Einen Stapel erst prüfen und anschließend mit der ID der Vorschau übernehmen. | [Vorschlag #6562](https://github.com/portfolio-performance/portfolio/pull/6562) |
 | Optionsprämien | Erhaltene und gezahlte Prämien getrennt von Zinsen und Gebühren erfassen und im Zahlungsbericht auswerten. | [Vorschlag #6563](https://github.com/portfolio-performance/portfolio/pull/6563) |
 | Frühere Zinsbuchungen umstellen | Mit `pp_reclassify_option_premiums` bis zu 200 einzeln belegte Einträge prüfen und gemeinsam umstellen. Buchungskennung, Notiz, Konto, Datum und Betrag bleiben erhalten. | Nur im Fork |
+| Interne Rückstellungen | Auf einem separaten Konto Rückstellungen bilden und auflösen. Die Bewegungen sind in Zahlungen, Performanceberechnung und Diagrammen getrennt auswertbar. | Nur im Fork |
 | Offene Optionen | Unter **Berichte → Performance → Derivate** die gemeldeten Short Calls und Short Puts für alle Depots oder ein einzelnes Depot ansehen. | Nur im Fork |
 
-Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Titel und der Dialog **Über Portfolio Performance** kennzeichnen die Testversion. Für den lokalen Server gibt es eine [Anleitung mit Beispielen](name.abuchen.portfolio.rest/README.md), den [REST-Vertrag](name.abuchen.portfolio.rest/openapi.yaml) und die [MCP-Werkzeuge](name.abuchen.portfolio.rest/mcp-tools.json).
+Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Titel und der Dialog **Über Portfolio Performance** kennzeichnen die RM Edition. Für den lokalen Server gibt es eine [Anleitung mit Beispielen](name.abuchen.portfolio.rest/README.md), den [REST-Vertrag](name.abuchen.portfolio.rest/openapi.yaml) und die [MCP-Werkzeuge](name.abuchen.portfolio.rest/mcp-tools.json).
 
 **Zugriff und Buchungskontrolle.** Ein freigeschalteter Client kann in der freigegebenen Datei auch schreiben. Nur vertrauenswürdige Clients mit Testdateien koppeln. Die Umstellung prüft die angegebene Belegreferenz auf Vorhandensein. Den fachlichen Belegabgleich musst du vorab durchführen. Echte Zinsen und gesonderte Gebühren bleiben außerhalb der Auswahl. Änderungen werden in der Desktop-App gespeichert.
+
+## Interne Rückstellungen auswerten
+
+Eine interne Rückstellung dient der eigenen Planung. Ein Beispiel ist die Unterdeckung einer möglichen Kaufverpflichtung aus verkauften Puts. Wer eine solche Reserve in der Gesamtansicht abziehen möchte, kann ein separates Konto einrichten. **Rückstellung bilden** belastet dieses Konto. **Rückstellung auflösen** schreibt einen Betrag gut. Am Brokerkonto entsteht dabei keine Gegenbuchung. Buche nur die Änderung gegenüber der bisherigen Rückstellung.
+
+Unter **Berichte → Performance → Zahlungen → Rückstellungen** siehst du die Bewegungen im gewählten Zeitraum. Der aktuelle Stand ergibt sich aus dem Kontosaldo inklusive der Vorperioden. Die Bewegungen zählen weder zu Zinsen und Optionsprämien noch zu externen Ein- und Auszahlungen. Das interne Konto beeinflusst den angezeigten Vermögenswert und die Gesamtrendite, wenn es in der Auswahl enthalten ist. Für einen direkten Vergleich mit dem Broker lässt es sich über einen eigenen Kontenfilter ausblenden.
 
 ## Derivatebestand importieren
 
@@ -46,7 +53,7 @@ Der Nominalwert im Beispiel beträgt 5.000 EUR. Der Marktwert der Short-Position
 
 ## English summary
 
-This experimental source branch combines desktop transaction tools, separate option premium cash flows, a preview-based reclassification of selected interest entries and a statement view for open short options. Only the first two changes have been submitted upstream. Use a disposable copy. Files containing premiums require experimental format 71 and cannot be opened in older versions. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
+This experimental source branch combines desktop transaction tools, separate option premium cash flows, internal reserves, a preview-based reclassification of selected interest entries and a statement view for open short options. Only the transaction tools and option premium cash flows have been submitted upstream. Use a disposable copy. Premiums require experimental format 71 and internal reserves require format 72. Older versions cannot open these files. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
 
 ---
 

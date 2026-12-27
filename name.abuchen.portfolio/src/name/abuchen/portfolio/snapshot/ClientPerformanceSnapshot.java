@@ -160,7 +160,7 @@ public class ClientPerformanceSnapshot
 
     public enum CategoryType
     {
-        INITIAL_VALUE, CAPITAL_GAINS, REALIZED_CAPITAL_GAINS, EARNINGS, FEES, TAXES, CURRENCY_GAINS, TRANSFERS, FINAL_VALUE
+        INITIAL_VALUE, CAPITAL_GAINS, REALIZED_CAPITAL_GAINS, EARNINGS, RESERVES, FEES, TAXES, CURRENCY_GAINS, TRANSFERS, FINAL_VALUE
     }
 
     private final Client client;
@@ -172,6 +172,7 @@ public class ClientPerformanceSnapshot
 
     private final EnumMap<CategoryType, Category> categories = new EnumMap<>(CategoryType.class);
     private final List<TransactionPair<?>> earnings = new ArrayList<>();
+    private final List<TransactionPair<?>> reserves = new ArrayList<>();
     private final List<TransactionPair<?>> fees = new ArrayList<>();
     private final List<TransactionPair<?>> taxes = new ArrayList<>();
     private double irr;
@@ -247,6 +248,11 @@ public class ClientPerformanceSnapshot
         return earnings;
     }
 
+    public List<TransactionPair<?>> getReserves()
+    {
+        return reserves;
+    }
+
     public List<TransactionPair<?>> getFees()
     {
         return fees;
@@ -273,6 +279,7 @@ public class ClientPerformanceSnapshot
                 case CAPITAL_GAINS:
                 case REALIZED_CAPITAL_GAINS:
                 case EARNINGS:
+                case RESERVES:
                 case CURRENCY_GAINS:
                     delta.add(entry.getValue().getValuation());
                     break;
@@ -342,6 +349,7 @@ public class ClientPerformanceSnapshot
         categories.put(CategoryType.REALIZED_CAPITAL_GAINS,
                         new Category(Messages.LabelRealizedCapitalGains, "+", zero)); //$NON-NLS-1$
         categories.put(CategoryType.EARNINGS, new Category(Messages.ColumnEarnings, "+", zero)); //$NON-NLS-1$
+        categories.put(CategoryType.RESERVES, new Category(Messages.LabelReserves, "+", zero)); //$NON-NLS-1$
         categories.put(CategoryType.FEES, new Category(Messages.ColumnPaidFees, "-", zero)); //$NON-NLS-1$
         categories.put(CategoryType.TAXES, new Category(Messages.ColumnPaidTaxes, "-", zero)); //$NON-NLS-1$
         categories.put(CategoryType.CURRENCY_GAINS, new Category(Messages.ColumnCurrencyGains, "+", zero)); //$NON-NLS-1$
@@ -429,6 +437,8 @@ public class ClientPerformanceSnapshot
 
         MutableMoney mEarnings = MutableMoney.of(termCurrency);
         MutableMoney optionPremiums = MutableMoney.of(termCurrency);
+        MutableMoney reserveBuilds = MutableMoney.of(termCurrency);
+        MutableMoney reserveReleases = MutableMoney.of(termCurrency);
         MutableMoney mFees = MutableMoney.of(termCurrency);
         MutableMoney mTaxes = MutableMoney.of(termCurrency);
         MutableMoney mDeposits = MutableMoney.of(termCurrency);
@@ -457,6 +467,14 @@ public class ClientPerformanceSnapshot
                         var position = t.getType().isOptionPremium() ? optionPremiums
                                         : earningsBySecurity.computeIfAbsent(t.getSecurity(), s -> MutableMoney.of(termCurrency));
                         addEarningTransaction(account, t, mEarnings, position, mFees, mTaxes, feesBySecurity, taxesBySecurity);
+                        break;
+                    case RESERVE_BUILD:
+                        reserveBuilds.subtract(value);
+                        reserves.add(new TransactionPair<>(account, t));
+                        break;
+                    case RESERVE_RELEASE:
+                        reserveReleases.add(value);
+                        reserves.add(new TransactionPair<>(account, t));
                         break;
                     case DEPOSIT:
                         mDeposits.add(value);
@@ -561,6 +579,15 @@ public class ClientPerformanceSnapshot
         if (!optionPremiums.isZero())
             earningsCategory.positions.add(new Position(Messages.LabelOptionPremiums, optionPremiums.toMoney(), null));
 
+        Category reserveCategory = categories.get(CategoryType.RESERVES);
+        reserveCategory.valuation = reserveReleases.toMoney().add(reserveBuilds.toMoney());
+        if (!reserveBuilds.isZero())
+            reserveCategory.positions.add(new Position(AccountTransaction.Type.RESERVE_BUILD.toString(),
+                            reserveBuilds.toMoney(), null));
+        if (!reserveReleases.isZero())
+            reserveCategory.positions.add(new Position(AccountTransaction.Type.RESERVE_RELEASE.toString(),
+                            reserveReleases.toMoney(), null));
+
         categories.get(CategoryType.FEES).valuation = mFees.toMoney();
         categories.get(CategoryType.FEES).positions = asPositions.apply(feesBySecurity, Messages.LabelOtherCategory);
 
@@ -630,6 +657,7 @@ public class ClientPerformanceSnapshot
                     case DIVIDENDS:
                     case INTEREST:
                     case OPTION_PREMIUM:
+                    case RESERVE_RELEASE:
                     case DEPOSIT:
                     case TAX_REFUND:
                     case SELL:
@@ -640,6 +668,7 @@ public class ClientPerformanceSnapshot
                     case FEES:
                     case INTEREST_CHARGE:
                     case OPTION_PREMIUM_CHARGE:
+                    case RESERVE_BUILD:
                     case TAXES:
                     case BUY:
                         value.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));

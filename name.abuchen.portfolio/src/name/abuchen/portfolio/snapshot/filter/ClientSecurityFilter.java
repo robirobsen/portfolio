@@ -151,6 +151,8 @@ public class ClientSecurityFilter implements ClientFilter
             case INTEREST_CHARGE:
             case OPTION_PREMIUM:
             case OPTION_PREMIUM_CHARGE:
+            case RESERVE_BUILD:
+            case RESERVE_RELEASE:
             default:
                 throw new IllegalArgumentException("unsupported type " + type); //$NON-NLS-1$
         }

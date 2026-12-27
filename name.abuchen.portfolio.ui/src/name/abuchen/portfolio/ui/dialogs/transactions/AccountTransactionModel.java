@@ -89,7 +89,7 @@ public class AccountTransactionModel extends AbstractModel
         switch (type)
         {
             case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS,
-                            OPTION_PREMIUM, OPTION_PREMIUM_CHARGE:
+                            OPTION_PREMIUM, OPTION_PREMIUM_CHARGE, RESERVE_BUILD, RESERVE_RELEASE:
                 return;
             case BUY, SELL, TRANSFER_IN, TRANSFER_OUT:
             default:

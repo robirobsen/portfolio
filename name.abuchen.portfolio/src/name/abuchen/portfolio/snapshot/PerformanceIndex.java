@@ -55,6 +55,8 @@ public class PerformanceIndex
     protected long[] interestCharge;
     protected long[] optionPremium;
     protected long[] optionPremiumCharge;
+    protected long[] reserve;
+    protected long[] reserveBuild;
     protected long[] buys;
     protected long[] sells;
     protected double[] accumulated;
@@ -349,6 +351,18 @@ public class PerformanceIndex
     public long[] getOptionPremiumCharge()
     {
         return optionPremiumCharge;
+    }
+
+    /** Signed reserve movements. Builds are debits, releases are credits. */
+    public long[] getReserve()
+    {
+        return reserve;
+    }
+
+    /** Positive amounts allocated to reserves. */
+    public long[] getReserveBuild()
+    {
+        return reserveBuild;
     }
 
     public long[] calculateEarnings()

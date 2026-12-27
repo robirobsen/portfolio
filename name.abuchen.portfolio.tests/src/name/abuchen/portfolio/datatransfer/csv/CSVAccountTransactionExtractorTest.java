@@ -635,6 +635,33 @@ public class CSVAccountTransactionExtractorTest
     }
 
     @Test
+    public void testReserveMovements() throws ParseException
+    {
+        var extractor = new CSVAccountTransactionExtractor(new Client());
+        var errors = new ArrayList<Exception>();
+        var fields = buildField2Column(extractor, new String[] { "date", "value", "currency", "type", "note" });
+        var rows = List.of(new String[] { "2023-02-01", "-75", "EUR", "RESERVE_BUILD", "Allocated" },
+                        new String[] { "2023-02-02", "35", "EUR", "RESERVE_RELEASE", "Released" });
+
+        var results = extractor.extract(0, rows, fields, errors);
+        assertThat(errors, empty());
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, CurrencyUnit.EUR);
+        var build = (AccountTransaction) results.getFirst().getSubject();
+        assertThat(build.getType(), is(Type.RESERVE_BUILD));
+        assertThat(build.getAmount(), is(75_00L));
+        assertThat(build.getSecurity(), is(nullValue()));
+        var release = (AccountTransaction) results.getLast().getSubject();
+        assertThat(release.getType(), is(Type.RESERVE_RELEASE));
+        assertThat(release.getAmount(), is(35_00L));
+        assertThat(release.getNote(), is("Released"));
+
+        var format = new EnumMapFormat<>(Type.class);
+        assertThat(format.parseObject(Type.RESERVE_BUILD.toString()), is(Type.RESERVE_BUILD));
+        assertThat(format.parseObject(Type.RESERVE_RELEASE.toString()), is(Type.RESERVE_RELEASE));
+    }
+
+    @Test
     public void testInterestWithTaxesTransaction()
     {
         Client client = new Client();

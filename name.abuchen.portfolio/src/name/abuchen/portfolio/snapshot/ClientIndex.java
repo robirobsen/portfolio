@@ -47,6 +47,8 @@ import name.abuchen.portfolio.util.Interval;
         interestCharge = new long[size];
         optionPremium = new long[size];
         optionPremiumCharge = new long[size];
+        reserve = new long[size];
+        reserveBuild = new long[size];
         buys = new long[size];
         sells = new long[size];
         fees = new long[size];
@@ -157,6 +159,13 @@ import name.abuchen.portfolio.util.Interval;
                                     case OPTION_PREMIUM_CHARGE:
                                         addValue(optionPremium, t.getCurrencyCode(), -t.getAmount(), interval, d);
                                         addValue(optionPremiumCharge, t.getCurrencyCode(), t.getAmount(), interval, d);
+                                        break;
+                                    case RESERVE_BUILD:
+                                        addValue(reserve, t.getCurrencyCode(), -t.getAmount(), interval, d);
+                                        addValue(reserveBuild, t.getCurrencyCode(), t.getAmount(), interval, d);
+                                        break;
+                                    case RESERVE_RELEASE:
+                                        addValue(reserve, t.getCurrencyCode(), t.getAmount(), interval, d);
                                         break;
                                     case FEES:
                                         addValue(fees, t.getCurrencyCode(), t.getAmount(), interval, d);

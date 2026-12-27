@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.ui.util.searchfilter;
 
 import static name.abuchen.portfolio.Messages.LabelOptionPremiums;
+import static name.abuchen.portfolio.Messages.LabelReserves;
 
 import java.util.function.Predicate;
 
@@ -79,6 +80,11 @@ public enum TransactionFilterCriteria
     }), //
     OPTION_PREMIUMS(LabelOptionPremiums, 0,
                     tx -> tx instanceof AccountTransaction atx && atx.getType().isOptionPremium()), //
+    RESERVES(LabelReserves, 0, tx -> tx instanceof AccountTransaction atx && atx.getType().isReserve()), //
+    RESERVE_BUILD(AccountTransaction.Type.RESERVE_BUILD.toString(), 1,
+                    tx -> tx instanceof AccountTransaction atx && atx.getType() == AccountTransaction.Type.RESERVE_BUILD), //
+    RESERVE_RELEASE(AccountTransaction.Type.RESERVE_RELEASE.toString(), 1,
+                    tx -> tx instanceof AccountTransaction atx && atx.getType() == AccountTransaction.Type.RESERVE_RELEASE), //
     WITH_TAX(Messages.TransactionFilterTaxes, 0, tx -> {
         if (tx instanceof AccountTransaction atx && (atx.getType() == AccountTransaction.Type.TAXES
                         || atx.getType() == AccountTransaction.Type.TAX_REFUND))

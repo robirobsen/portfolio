@@ -24,6 +24,7 @@ import name.abuchen.portfolio.ui.views.actions.RevertDeliveryAction;
 import name.abuchen.portfolio.ui.views.actions.RevertDepositRemovalAction;
 import name.abuchen.portfolio.ui.views.actions.RevertInterestAction;
 import name.abuchen.portfolio.ui.views.actions.RevertOptionPremiumAction;
+import name.abuchen.portfolio.ui.views.actions.RevertReserveAction;
 import name.abuchen.portfolio.ui.views.actions.RevertTransferAction;
 
 /**
@@ -96,7 +97,13 @@ public class TransactionTypeEditingSupport extends ColumnEditingSupport
                     new Class[] { RevertOptionPremiumAction.class },
 
                     AccountTransaction.Type.OPTION_PREMIUM_CHARGE, AccountTransaction.Type.OPTION_PREMIUM,
-                    new Class[] { RevertOptionPremiumAction.class } };
+                    new Class[] { RevertOptionPremiumAction.class },
+
+                    AccountTransaction.Type.RESERVE_BUILD, AccountTransaction.Type.RESERVE_RELEASE,
+                    new Class[] { RevertReserveAction.class },
+
+                    AccountTransaction.Type.RESERVE_RELEASE, AccountTransaction.Type.RESERVE_BUILD,
+                    new Class[] { RevertReserveAction.class } };
 
     private final Client client;
 
@@ -169,6 +176,8 @@ public class TransactionTypeEditingSupport extends ColumnEditingSupport
 
         if (t instanceof AccountTransaction at && at.getType().isOptionPremium())
             return RevertOptionPremiumAction.canRevert(at);
+        if (t instanceof AccountTransaction at && at.getType().isReserve())
+            return RevertReserveAction.canRevert(at);
 
         for (int ii = 0; ii < TRANSITIONS.length; ii += 3)
         {

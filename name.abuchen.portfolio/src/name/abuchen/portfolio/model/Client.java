@@ -31,7 +31,8 @@ public class Client
         String WATCHLISTS = "watchlists"; //$NON-NLS-1$
     }
 
-    public static final int CURRENT_VERSION = 71;
+    public static final int CURRENT_VERSION = 72;
+    private static final int VERSION_BEFORE_RESERVES = 71;
     private static final int VERSION_BEFORE_OPTION_PREMIUMS = 70;
     public static final int VERSION_WITH_CURRENCY_SUPPORT = 29;
     public static final int VERSION_WITH_UNIQUE_FILTER_KEY = 57;
@@ -131,11 +132,22 @@ public class Client
     /* package */ int getVersionForWriting()
     {
         int modelVersion = getVersion();
-        // Keep ordinary files readable in the upstream application.
-        if (modelVersion == CURRENT_VERSION && accounts.stream().flatMap(a -> a.getTransactions().stream())
-                        .noneMatch(t -> t.getType().isOptionPremium()))
-            return VERSION_BEFORE_OPTION_PREMIUMS;
-        return modelVersion;
+        if (modelVersion != CURRENT_VERSION)
+            return modelVersion;
+
+        // Require only the version necessary for the types actually present.
+        int required = VERSION_BEFORE_OPTION_PREMIUMS;
+        for (Account account : accounts)
+        {
+            for (AccountTransaction transaction : account.getTransactions())
+            {
+                if (transaction.getType().isReserve())
+                    return CURRENT_VERSION;
+                if (transaction.getType().isOptionPremium())
+                    required = VERSION_BEFORE_RESERVES;
+            }
+        }
+        return required;
     }
 
     /* package */void setVersion(int version)

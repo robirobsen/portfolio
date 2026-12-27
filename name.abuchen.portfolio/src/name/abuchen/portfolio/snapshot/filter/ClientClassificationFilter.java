@@ -385,6 +385,8 @@ public class ClientClassificationFilter implements ClientFilter
                 case INTEREST_CHARGE:
                 case OPTION_PREMIUM:
                 case OPTION_PREMIUM_CHARGE:
+                case RESERVE_BUILD:
+                case RESERVE_RELEASE:
                     long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), accountWeight);
                     state.asReadOnly(account)
                                     .internalAddTransaction(copyWithNote(t, amount + taxes, t.getType()));
@@ -549,6 +551,8 @@ public class ClientClassificationFilter implements ClientFilter
                 case INTEREST_CHARGE:
                 case OPTION_PREMIUM:
                 case OPTION_PREMIUM_CHARGE:
+                case RESERVE_BUILD:
+                case RESERVE_RELEASE:
                     // do nothing
                     break;
                 default:

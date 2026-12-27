@@ -26,7 +26,9 @@ public class FixDepositsWithSecurityCheck implements Check
                         AccountTransaction.Type.TRANSFER_OUT, //
                         AccountTransaction.Type.INTEREST_CHARGE, //
                         AccountTransaction.Type.OPTION_PREMIUM, //
-                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE);
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE, //
+                        AccountTransaction.Type.RESERVE_BUILD, //
+                        AccountTransaction.Type.RESERVE_RELEASE);
 
         client.getAccounts().stream() //
                         .flatMap(a -> a.getTransactions().stream()) //

@@ -178,18 +178,19 @@ import name.abuchen.portfolio.money.Money;
             case FEES, FEES_REFUND:
             case INTEREST, INTEREST_CHARGE:
             case OPTION_PREMIUM, OPTION_PREMIUM_CHARGE:
+            case RESERVE_BUILD, RESERVE_RELEASE:
                 var t = new AccountTransaction();
                 t.setType(type);
                 t.setAmount(Math.abs(amount.getAmount()));
                 t.setCurrencyCode(amount.getCurrencyCode());
                 if (type == Type.DIVIDENDS || type == Type.TAXES || type == Type.TAX_REFUND || type == Type.FEES
-                                || type == Type.FEES_REFUND || type.isOptionPremium())
+                                || type == Type.FEES_REFUND || type.isOptionPremium() || type.isReserve())
                     t.setSecurity(security);
                 t.setDateTime(date);
                 t.setNote(note);
 
-                // Keep invalid premium fields visible to the import checks instead of silently dropping them.
-                if (type == Type.DIVIDENDS || type.isOptionPremium())
+                // Keep invalid premium and reserve fields visible to the import checks instead of silently dropping them.
+                if (type == Type.DIVIDENDS || type.isOptionPremium() || type.isReserve())
                 {
                     if (shares != null)
                         t.setShares(Math.abs(shares));

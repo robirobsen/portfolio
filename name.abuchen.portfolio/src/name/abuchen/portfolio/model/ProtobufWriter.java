@@ -514,10 +514,12 @@ import name.abuchen.portfolio.money.Money;
 
                 case OPTION_PREMIUM:
                 case OPTION_PREMIUM_CHARGE:
-                    var premium = new AccountTransaction(newTransaction.getUuid());
-                    premium.setType(AccountTransaction.Type.valueOf(type.name()));
-                    loadCommonTransaction(newTransaction, premium, lookup, false);
-                    lookup.getAccount(newTransaction.getAccount()).addTransaction(premium);
+                case RESERVE_BUILD:
+                case RESERVE_RELEASE:
+                    var movement = new AccountTransaction(newTransaction.getUuid());
+                    movement.setType(AccountTransaction.Type.valueOf(type.name()));
+                    loadCommonTransaction(newTransaction, movement, lookup, false);
+                    lookup.getAccount(newTransaction.getAccount()).addTransaction(movement);
                     break;
 
                 case TAX:
@@ -1146,6 +1148,12 @@ import name.abuchen.portfolio.money.Money;
                 break;
             case OPTION_PREMIUM_CHARGE:
                 newTransaction.setTypeValue(PTransaction.Type.OPTION_PREMIUM_CHARGE_VALUE);
+                break;
+            case RESERVE_BUILD:
+                newTransaction.setTypeValue(PTransaction.Type.RESERVE_BUILD_VALUE);
+                break;
+            case RESERVE_RELEASE:
+                newTransaction.setTypeValue(PTransaction.Type.RESERVE_RELEASE_VALUE);
                 break;
             case DIVIDENDS:
                 newTransaction.setTypeValue(PTransaction.Type.DIVIDEND_VALUE);

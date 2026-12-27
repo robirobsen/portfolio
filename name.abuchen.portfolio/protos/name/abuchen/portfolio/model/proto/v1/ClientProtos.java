@@ -249,7 +249,7 @@ public final class ClientProtos {
       "name.abuchen.portfolio.PDecimalValueH\002\210\001" +
       "\001\")\n\004Type\022\017\n\013GROSS_VALUE\020\000\022\007\n\003TAX\020\001\022\007\n\003F" +
       "EE\020\002B\013\n\t_fxAmountB\021\n\017_fxCurrencyCodeB\017\n\r" +
-      "_fxRateToBase\"\217\010\n\014PTransaction\022\014\n\004uuid\030\001" +
+      "_fxRateToBase\"\267\010\n\014PTransaction\022\014\n\004uuid\030\001" +
       " \001(\t\0227\n\004type\030\002 \001(\0162).name.abuchen.portfo" +
       "lio.PTransaction.Type\022\024\n\007account\030\003 \001(\tH\000" +
       "\210\001\001\022\026\n\tportfolio\030\004 \001(\tH\001\210\001\001\022\031\n\014otherAcco" +
@@ -264,14 +264,15 @@ public final class ClientProtos {
       "Unit\022-\n\tupdatedAt\030\020 \001(\0132\032.google.protobu" +
       "f.Timestamp\022\023\n\006source\030\021 \001(\tH\t\210\001\001\022;\n\006exDa" +
       "te\030\022 \001(\0132&.name.abuchen.portfolio.PLocal" +
-      "DateTimeH\n\210\001\001\"\241\002\n\004Type\022\014\n\010PURCHASE\020\000\022\010\n\004" +
+      "DateTimeH\n\210\001\001\"\311\002\n\004Type\022\014\n\010PURCHASE\020\000\022\010\n\004" +
       "SALE\020\001\022\024\n\020INBOUND_DELIVERY\020\002\022\025\n\021OUTBOUND" +
       "_DELIVERY\020\003\022\025\n\021SECURITY_TRANSFER\020\004\022\021\n\rCA" +
       "SH_TRANSFER\020\005\022\013\n\007DEPOSIT\020\006\022\013\n\007REMOVAL\020\007\022" +
       "\014\n\010DIVIDEND\020\010\022\014\n\010INTEREST\020\t\022\023\n\017INTEREST_" +
       "CHARGE\020\n\022\007\n\003TAX\020\013\022\016\n\nTAX_REFUND\020\014\022\007\n\003FEE" +
       "\020\r\022\016\n\nFEE_REFUND\020\016\022\022\n\016OPTION_PREMIUM\020\017\022\031" +
-      "\n\025OPTION_PREMIUM_CHARGE\020\020B\n\n\010_accountB\014\n" +
+      "\n\025OPTION_PREMIUM_CHARGE\020\020\022\021\n\rRESERVE_BUI" +
+      "LD\020\021\022\023\n\017RESERVE_RELEASE\020\022B\n\n\010_accountB\014\n" +
       "\n_portfolioB\017\n\r_otherAccountB\021\n\017_otherPo" +
       "rtfolioB\014\n\n_otherUuidB\021\n\017_otherUpdatedAt" +
       "B\t\n\007_sharesB\007\n\005_noteB\013\n\t_securityB\t\n\007_so" +

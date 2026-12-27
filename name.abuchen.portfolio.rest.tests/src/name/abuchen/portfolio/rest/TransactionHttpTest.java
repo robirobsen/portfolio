@@ -213,6 +213,43 @@ public class TransactionHttpTest
     }
 
     @Test
+    public void testInternalReservesAreDistinctAndPreserveDirectionOnReopening() throws Exception
+    {
+        var build = UUID.randomUUID().toString();
+        var release = UUID.randomUUID().toString();
+        var batch = """
+                        {"dryRun":true,"transactions":[
+                          {"uuid":"%s","type":"reserve-build","account":"%s","date":"2026-03-01",
+                           "amount":{"value":125.25,"currency":"USD"}},
+                          {"uuid":"%s","type":"reserve-release","account":"%s","date":"2026-03-02",
+                           "amount":{"value":25.25,"currency":"USD"}}]}
+                        """.formatted(build, usd, release, usd);
+        var request = JsonParser.parseString(batch).getAsJsonObject();
+        var invalid = request.deepCopy();
+        var row = invalid.getAsJsonArray("transactions").get(1).getAsJsonObject();
+        row.add("taxes", JsonParser.parseString("{\"value\":1,\"currency\":\"USD\"}"));
+        call("pp_apply_transactions", "sample", invalid.toString(), true, true);
+        var preview = call("pp_apply_transactions", "sample", batch, true, false);
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        request.addProperty("dryRun", false);
+        request.add("previewId", JsonParser.parseString(preview.split("\n", 2)[0]).getAsJsonObject().get("previewId"));
+        call("pp_apply_transactions", "sample", request.toString(), true, false);
+        for (var flag : List.of(SaveFlag.XML, SaveFlag.BINARY))
+        {
+            var file = tempFolder.newFile(flag == SaveFlag.XML ? "reserves.xml" : "reserves.portfolio");
+            var flags = flag == SaveFlag.XML ? EnumSet.of(flag) : EnumSet.of(flag, SaveFlag.COMPRESSED);
+            ClientFactory.saveAs(client, file, null, flags);
+            var reopened = ClientFactory.load(file, null, new NullProgressMonitor());
+            files.set(0, new FakeOpenFile(files.getFirst().getPath(), "sample", reopened));
+            assertThat(get(build).get("type").getAsString(), is("reserve-build"));
+            assertThat(get(release).get("type").getAsString(), is("reserve-release"));
+            assertThat(get(build).getAsJsonObject("value").get("value").getAsDouble(), is(-125.25));
+            assertThat(get(release).getAsJsonObject("value").get("value").getAsDouble(), is(25.25));
+            assertThat(reopened.getAccounts().get(1).getCurrentAmount(LocalDateTime.MAX), is(-10000L));
+        }
+    }
+
+    @Test
     public void testPremiumAndBuybackRemainSeparateFromInterest() throws Exception
     {
         var received = UUID.randomUUID().toString();

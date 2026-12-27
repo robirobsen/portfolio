@@ -88,6 +88,15 @@ exists. Same switch, same port, same tokens; there is nothing extra to install.
 The tools themselves — names, descriptions, `inputSchema`, annotations — are `mcp-tools.json` in
 this bundle. See [For contributors](#for-contributors) before editing a word of it.
 
+## Internal reserves
+
+API 1.3.0 accepts `reserve-build` (debit) and `reserve-release` (credit) as simple cash
+transactions on an explicitly selected account. Supply positive amounts in account currency.
+Use a dedicated internal account, not the broker cash account. Booking a reserve changes
+the balance of that account and the value reported for any group that includes it.
+No offsetting transaction, broker trade or interest booking is generated. Do not book a
+second copy of an existing reserve. Reserves require the RM Edition file format 72.
+
 ## Option premiums
 
 Use `option-premium` for received premiums and `option-premium-charge` for a buyback. Commissions

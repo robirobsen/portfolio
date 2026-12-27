@@ -60,6 +60,8 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
         INTEREST_CHARGE_ACCUMULATED(Messages.LabelAccumulatedInterestCharge), //
         OPTION_PREMIUMS(name.abuchen.portfolio.Messages.LabelOptionPremiums), //
         OPTION_PREMIUMS_ACCUMULATED(Messages.LabelAccumulatedOptionPremiums), //
+        RESERVES(Messages.LabelReserveChanges), //
+        RESERVES_ACCUMULATED(Messages.LabelAccumulatedReserveChanges), //
         OPTION_PREMIUM_CHARGE(Messages.LabelOptionPremiumCharge), //
         OPTION_PREMIUM_CHARGE_ACCUMULATED(Messages.LabelAccumulatedOptionPremiumCharge), //
         EARNINGS(Messages.LabelEarnings), //
@@ -280,6 +282,20 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
                 double[] values = accumulateAndToDouble(index.getOptionPremium(), Values.Amount.divider());
                 addLineSerie(values, index.getDates(), colors.optionPremiumsAccumulatedColor(),
                                 Messages.LabelAccumulatedOptionPremiums);
+            }
+
+            if (metrics.contains(ClientDataSeriesType.RESERVES))
+            {
+                double[] values = toDouble(index.getReserve(), Values.Amount.divider());
+                addBarSerie(values, index.getDates(), colors.reservesColor(),
+                                Messages.LabelReserveChanges);
+            }
+
+            if (metrics.contains(ClientDataSeriesType.RESERVES_ACCUMULATED))
+            {
+                double[] values = accumulateAndToDouble(index.getReserve(), Values.Amount.divider());
+                addLineSerie(values, index.getDates(), colors.reservesAccumulatedColor(),
+                                Messages.LabelAccumulatedReserveChanges);
             }
 
             if (metrics.contains(ClientDataSeriesType.OPTION_PREMIUM_CHARGE))

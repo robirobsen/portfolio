@@ -175,6 +175,8 @@ public class WithoutTaxesFilter implements ClientFilter
                 case REMOVAL:
                 case INTEREST_CHARGE:
                 case OPTION_PREMIUM_CHARGE:
+                case RESERVE_BUILD:
+                case RESERVE_RELEASE:
                     pseudoAccount.internalAddTransaction(t);
                     break;
                 default:

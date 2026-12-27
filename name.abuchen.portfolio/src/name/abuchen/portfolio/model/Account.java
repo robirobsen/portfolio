@@ -166,6 +166,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                 case DIVIDENDS:
                                 case INTEREST:
                                 case OPTION_PREMIUM:
+                                case RESERVE_RELEASE:
                                 case SELL:
                                 case TRANSFER_IN:
                                 case TAX_REFUND:
@@ -174,6 +175,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                 case FEES:
                                 case INTEREST_CHARGE:
                                 case OPTION_PREMIUM_CHARGE:
+                                case RESERVE_BUILD:
                                 case TAXES:
                                 case REMOVAL:
                                 case BUY:

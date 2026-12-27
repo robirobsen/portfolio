@@ -980,6 +980,8 @@ public class ClientFactory
                 // add (optional) weight to client filter
             case 70: // NOSONAR
                 // option premiums are new account transaction types
+            case 71: // NOSONAR
+                // add reserve builds and releases
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;

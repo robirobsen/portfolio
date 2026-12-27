@@ -316,6 +316,12 @@
                name="option-premiums-accumulated-color">
          </property-name>
          <property-name
+               name="reserves-color">
+         </property-name>
+         <property-name
+               name="reserves-accumulated-color">
+         </property-name>
+         <property-name
                name="option-premium-charge-color">
          </property-name>
          <property-name

@@ -148,6 +148,12 @@ public final class DataSeriesColorsCSS
                 case "option-premiums-accumulated-color": //$NON-NLS-1$
                     colors.setOptionPremiumsAccumulatedColor(CSSSWTColorHelper.getRGBA(value));
                     return true;
+                case "reserves-color": //$NON-NLS-1$
+                    colors.setReservesColor(CSSSWTColorHelper.getRGBA(value));
+                    return true;
+                case "reserves-accumulated-color": //$NON-NLS-1$
+                    colors.setReservesAccumulatedColor(CSSSWTColorHelper.getRGBA(value));
+                    return true;
                 case "option-premium-charge-color": //$NON-NLS-1$
                     colors.setOptionPremiumChargeColor(CSSSWTColorHelper.getRGBA(value));
                     return true;

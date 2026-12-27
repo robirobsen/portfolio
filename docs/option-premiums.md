@@ -12,7 +12,7 @@ long position is outside this cash-only workflow.
 
 ## Compatibility
 
-This experimental build writes version 71 when option premiums are present. Version 70 applications
-cannot read those files. Test on a separate copy. Files with no option premium transactions continue to
-use version 70. Older interest entries keep their original types. Reconcile them against the statement
+The RM Edition writes experimental format 72 when internal reserves are present, format 71 for
+premiums without reserves and format 70 when neither type is present. Older readers cannot open
+files that require a newer format. Test on a separate copy. Older interest entries keep their original types. Reconcile them against the statement
 before reclassifying anything. Never import both a trade and its premium as separate cash flows.

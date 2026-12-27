@@ -18,7 +18,7 @@ public class JTransaction
 {
     public enum Type
     {
-        PURCHASE, SALE, INBOUND_DELIVERY, OUTBOUND_DELIVERY, SECURITY_TRANSFER, CASH_TRANSFER, DEPOSIT, REMOVAL, DIVIDEND, INTEREST, INTEREST_CHARGE, TAX, TAX_REFUND, FEE, FEE_REFUND, OPTION_PREMIUM, OPTION_PREMIUM_CHARGE
+        PURCHASE, SALE, INBOUND_DELIVERY, OUTBOUND_DELIVERY, SECURITY_TRANSFER, CASH_TRANSFER, DEPOSIT, REMOVAL, DIVIDEND, INTEREST, INTEREST_CHARGE, TAX, TAX_REFUND, FEE, FEE_REFUND, OPTION_PREMIUM, OPTION_PREMIUM_CHARGE, RESERVE_BUILD, RESERVE_RELEASE
     }
 
     private Type type;
@@ -250,6 +250,12 @@ public class JTransaction
                 break;
             case OPTION_PREMIUM_CHARGE:
                 jtx.type = JTransaction.Type.OPTION_PREMIUM_CHARGE;
+                break;
+            case RESERVE_BUILD:
+                jtx.type = JTransaction.Type.RESERVE_BUILD;
+                break;
+            case RESERVE_RELEASE:
+                jtx.type = JTransaction.Type.RESERVE_RELEASE;
                 break;
             case TAXES:
                 jtx.type = JTransaction.Type.TAX;

@@ -114,6 +114,7 @@ public class PerformanceView extends AbstractHistoricView
     private TableViewer earningsByAccount;
     private TableViewer taxes;
     private TableViewer fees;
+    private TableViewer reserves;
 
     @Override
     protected String getDefaultTitle()
@@ -201,6 +202,7 @@ public class PerformanceView extends AbstractHistoricView
         earningsByAccount.setInput(new GroupEarningsByAccount(snapshot).getItems());
         taxes.setInput(snapshot.getTaxes());
         fees.setInput(snapshot.getFees());
+        reserves.setInput(snapshot.getReserves());
     }
 
     @Override
@@ -230,6 +232,7 @@ public class PerformanceView extends AbstractHistoricView
         createEarningsByAccountsItem(folder, Messages.PerformanceTabEarningsByAccount);
         taxes = createTransactionViewer(folder, Messages.PerformanceTabTaxes);
         fees = createTransactionViewer(folder, Messages.PerformanceTabFees);
+        reserves = createTransactionViewer(folder, name.abuchen.portfolio.Messages.LabelReserves);
 
         folder.setSelection(0);
         String capitalGainMethod = getPreferenceStore().getString(CAPITAL_GAIN_USE_FIFO);
@@ -901,6 +904,19 @@ public class PerformanceView extends AbstractHistoricView
             }
         });
         column.setSorter(ColumnViewerSorter.create(GroupEarningsByAccount.Item.class, "taxes")); //$NON-NLS-1$
+        support.addColumn(column);
+
+        column = new Column("reserves", Messages.LabelReserveChanges, SWT.RIGHT, 130); //$NON-NLS-1$
+        column.setLabelProvider(new ColumnLabelProvider()
+        {
+            @Override
+            public String getText(Object element)
+            {
+                GroupEarningsByAccount.Item item = (GroupEarningsByAccount.Item) element;
+                return Values.Money.format(item.getReserves(), getClient().getBaseCurrency());
+            }
+        });
+        column.setSorter(ColumnViewerSorter.create(GroupEarningsByAccount.Item.class, "reserves")); //$NON-NLS-1$
         support.addColumn(column);
 
         support.createColumns();

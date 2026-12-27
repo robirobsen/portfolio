@@ -118,6 +118,8 @@ import name.abuchen.portfolio.ui.selection.SelectionService;
                         AccountTransaction.Type.INTEREST_CHARGE, //
                         AccountTransaction.Type.OPTION_PREMIUM, //
                         AccountTransaction.Type.OPTION_PREMIUM_CHARGE, //
+                        AccountTransaction.Type.RESERVE_BUILD, //
+                        AccountTransaction.Type.RESERVE_RELEASE, //
                         AccountTransaction.Type.DIVIDENDS))
         {
             elements.add(new AccountTransactionElement(AccountTransactionDialog.class, type, selection));

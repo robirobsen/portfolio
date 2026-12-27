@@ -9,7 +9,8 @@ enum EarningType
     EARNINGS(Mode.EARNINGS), //
     DIVIDENDS(Mode.DIVIDENDS), //
     INTEREST(Mode.INTEREST), //
-    OPTION_PREMIUMS(Mode.OPTION_PREMIUMS);
+    OPTION_PREMIUMS(Mode.OPTION_PREMIUMS), //
+    RESERVES(Mode.RESERVES);
 
     private final Mode mode;
 

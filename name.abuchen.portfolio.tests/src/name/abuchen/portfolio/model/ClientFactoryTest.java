@@ -305,6 +305,46 @@ public class ClientFactoryTest
     }
 
     @Test
+    public void testReserveFileVersionAndRoundTrip() throws IOException
+    {
+        for (var flags : List.of(EnumSet.of(SaveFlag.XML), EnumSet.of(SaveFlag.XML, SaveFlag.ID_REFERENCES),
+                        EnumSet.of(SaveFlag.XML, SaveFlag.COMPRESSED), EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED),
+                        EnumSet.of(SaveFlag.BINARY, SaveFlag.ENCRYPTED)))
+        {
+            var client = new Client();
+            var account = new AccountBuilder().addTo(client);
+            var date = LocalDate.of(2023, 2, 3).atTime(13, 30);
+            var build = new AccountTransaction(date, "EUR", 7500, null, Type.RESERVE_BUILD);
+            var release = new AccountTransaction(date.plusDays(2), "EUR", 3500, null, Type.RESERVE_RELEASE);
+            build.setNote("Internal reserve");
+            account.addTransaction(build);
+            account.addTransaction(release);
+
+            var file = tempFolder.newFile();
+            var password = flags.contains(SaveFlag.ENCRYPTED) ? "synthetic".toCharArray() : null;
+            ClientFactory.saveAs(client, file, password, flags);
+            var restored = ClientFactory.load(file, password, new NullProgressMonitor());
+            assertEquals(72, restored.getFileVersionAfterRead());
+            var transactions = restored.getAccounts().getFirst().getTransactions();
+            assertEquals(List.of(Type.RESERVE_BUILD, Type.RESERVE_RELEASE),
+                            transactions.stream().map(AccountTransaction::getType).toList());
+            assertEquals(build.getUUID(), transactions.getFirst().getUUID());
+            assertEquals(build.getDateTime(), transactions.getFirst().getDateTime());
+            assertEquals(build.getNote(), transactions.getFirst().getNote());
+            assertEquals(7500, transactions.getFirst().getAmount());
+            assertEquals(release.getUUID(), transactions.getLast().getUUID());
+            assertEquals(3500, transactions.getLast().getAmount());
+
+            transactions.getFirst().setType(Type.OPTION_PREMIUM_CHARGE);
+            assertEquals(72, restored.getVersionForWriting());
+            transactions.getLast().setType(Type.INTEREST);
+            assertEquals(71, restored.getVersionForWriting());
+            transactions.getFirst().setType(Type.INTEREST_CHARGE);
+            assertEquals(70, restored.getVersionForWriting());
+        }
+    }
+
+    @Test
     public void testRejectFileFromNewerVersion() throws IOException
     {
         var newerVersion = Client.CURRENT_VERSION + 1;

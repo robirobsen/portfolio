@@ -32,6 +32,8 @@ public class CheckValidTypesAction implements ImportAction
             case INTEREST_CHARGE:
             case OPTION_PREMIUM:
             case OPTION_PREMIUM_CHARGE:
+            case RESERVE_BUILD:
+            case RESERVE_RELEASE:
             case TAX_REFUND:
             case TAXES:
             case REMOVAL:

@@ -47,6 +47,9 @@ public final class DataSeriesColors
     private Color optionPremiumsColor = Colors.getColor(0, 109, 119);
     private Color optionPremiumsAccumulatedColor = Colors.getColor(0, 109, 119);
 
+    private Color reservesColor = Colors.getColor(98, 75, 156);
+    private Color reservesAccumulatedColor = Colors.getColor(98, 75, 156);
+
     private Color optionPremiumChargeColor = Colors.getColor(155, 86, 0);
     private Color optionPremiumChargeAccumulatedColor = Colors.getColor(155, 86, 0);
 
@@ -238,6 +241,26 @@ public final class DataSeriesColors
     public void setOptionPremiumsAccumulatedColor(RGBA color)
     {
         this.optionPremiumsAccumulatedColor = Colors.getColor(color.rgb);
+    }
+
+    public Color reservesColor()
+    {
+        return reservesColor;
+    }
+
+    public void setReservesColor(RGBA color)
+    {
+        this.reservesColor = Colors.getColor(color.rgb);
+    }
+
+    public Color reservesAccumulatedColor()
+    {
+        return reservesAccumulatedColor;
+    }
+
+    public void setReservesAccumulatedColor(RGBA color)
+    {
+        this.reservesAccumulatedColor = Colors.getColor(color.rgb);
     }
 
     public Color optionPremiumChargeColor()

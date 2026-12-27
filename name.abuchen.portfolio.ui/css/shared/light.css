@@ -232,6 +232,9 @@ DataSeries {
 	option-premiums-color: #006D77;
 	option-premiums-accumulated-color: #006D77;
 
+	reserves-color: #624B9C;
+	reserves-accumulated-color: #624B9C;
+
 	option-premium-charge-color: #9B5600;
 	option-premium-charge-accumulated-color: #9B5600;
 

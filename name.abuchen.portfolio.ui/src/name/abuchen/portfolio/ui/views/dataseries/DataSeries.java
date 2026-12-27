@@ -52,6 +52,8 @@ public final class DataSeries implements Adaptable
         INTEREST_CHARGE_ACCUMULATED(Messages.LabelAccumulatedInterestCharge), //
         OPTION_PREMIUMS(name.abuchen.portfolio.Messages.LabelOptionPremiums), //
         OPTION_PREMIUMS_ACCUMULATED(Messages.LabelAccumulatedOptionPremiums), //
+        RESERVES(Messages.LabelReserveChanges), //
+        RESERVES_ACCUMULATED(Messages.LabelAccumulatedReserveChanges), //
         OPTION_PREMIUM_CHARGE(Messages.LabelOptionPremiumCharge), //
         OPTION_PREMIUM_CHARGE_ACCUMULATED(Messages.LabelAccumulatedOptionPremiumCharge), //
         EARNINGS(Messages.LabelEarnings), //

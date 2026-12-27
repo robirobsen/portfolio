@@ -584,6 +584,7 @@ public class Messages extends NLS
     public static String LabelAccumulatedInterestCharge;
     public static String LabelAccumulatedOptionPremiumCharge;
     public static String LabelAccumulatedOptionPremiums;
+    public static String LabelAccumulatedReserveChanges;
     public static String LabelAccumulatedTaxes;
     public static String LabelAccumulatedTransferals;
     public static String LabelActiveSecurities;
@@ -849,6 +850,7 @@ public class Messages extends NLS
     public static String LabelOnlyLinkToPortfolioReport;
     public static String LabelOpenTrade;
     public static String LabelOptionPremiumCharge;
+    public static String LabelReserveChanges;
     public static String LabelOptionPreserveNamesAndDescriptions;
     public static String LabelOptionPruneAbsentClassifications;
     public static String LabelOrderByTaxonomy;

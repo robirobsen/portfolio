@@ -123,6 +123,14 @@ private static final long serialVersionUID = 0L;
      * <code>OPTION_PREMIUM_CHARGE = 16;</code>
      */
     OPTION_PREMIUM_CHARGE(16),
+    /**
+     * <code>RESERVE_BUILD = 17;</code>
+     */
+    RESERVE_BUILD(17),
+    /**
+     * <code>RESERVE_RELEASE = 18;</code>
+     */
+    RESERVE_RELEASE(18),
     UNRECOGNIZED(-1),
     ;
 
@@ -194,6 +202,14 @@ private static final long serialVersionUID = 0L;
      * <code>OPTION_PREMIUM_CHARGE = 16;</code>
      */
     public static final int OPTION_PREMIUM_CHARGE_VALUE = 16;
+    /**
+     * <code>RESERVE_BUILD = 17;</code>
+     */
+    public static final int RESERVE_BUILD_VALUE = 17;
+    /**
+     * <code>RESERVE_RELEASE = 18;</code>
+     */
+    public static final int RESERVE_RELEASE_VALUE = 18;
 
 
     public final int getNumber() {
@@ -237,6 +253,8 @@ private static final long serialVersionUID = 0L;
         case 14: return FEE_REFUND;
         case 15: return OPTION_PREMIUM;
         case 16: return OPTION_PREMIUM_CHARGE;
+        case 17: return RESERVE_BUILD;
+        case 18: return RESERVE_RELEASE;
         default: return null;
       }
     }

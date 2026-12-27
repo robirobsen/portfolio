@@ -53,6 +53,8 @@ public final class TransactionsHandler
                     Map.entry("removal", TypeSpec.cash(AccountTransaction.Type.REMOVAL)),
                     Map.entry("option-premium", TypeSpec.cash(AccountTransaction.Type.OPTION_PREMIUM)),
                     Map.entry("option-premium-charge", TypeSpec.cash(AccountTransaction.Type.OPTION_PREMIUM_CHARGE)),
+                    Map.entry("reserve-build", TypeSpec.cash(AccountTransaction.Type.RESERVE_BUILD)),
+                    Map.entry("reserve-release", TypeSpec.cash(AccountTransaction.Type.RESERVE_RELEASE)),
                     Map.entry("interest", TypeSpec.cash(AccountTransaction.Type.INTEREST)),
                     Map.entry("interest-charge", TypeSpec.cash(AccountTransaction.Type.INTEREST_CHARGE)),
                     Map.entry("dividends", TypeSpec.cash(AccountTransaction.Type.DIVIDENDS)),
