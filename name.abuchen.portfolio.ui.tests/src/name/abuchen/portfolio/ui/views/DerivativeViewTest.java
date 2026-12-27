@@ -8,6 +8,7 @@ import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -184,5 +185,72 @@ public class DerivativeViewTest
         var replacement = new Snapshot(DATE, List.of(statement.positions().getLast()));
         assertThat(DerivativeView.importStatement(client, file(replacement), (a, b) -> true), is(true));
         assertThat(DerivativeLedger.read(client), is(replacement));
+    }
+
+    private byte[] report(String day)
+    {
+        return ("""
+                        <FlexQueryResponse><FlexStatements>
+                        <FlexStatement accountId="EXAMPLE" toDate="%s"><OpenPositions>
+                        <OpenPosition assetCategory="OPT" currency="USD" underlyingSymbol="ABC" multiplier="100"
+                          strike="22.5" expiry="20240920" putCall="P" reportDate="%s" levelOfDetail="SUMMARY"
+                          side="Short" position="-2" markPrice="1.25" />
+                        </OpenPositions></FlexStatement></FlexStatements></FlexQueryResponse>
+                        """).formatted(day, day).getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void scopedPreviewAndUpdatesPreserveOtherPortfoliosAndTheirDates()
+    {
+        DerivativeLedger.store(client, statement);
+        var id = first.getUUID();
+        var input = report("20240301");
+        var names = DerivativeView.portfolioNames(client);
+        assertThat(DerivativeView.importPortfolio(client, id, input, (old, next) -> {
+            var preview = DerivativeTable.preview(old, next, names, DerivativeLedger.dates(client));
+            assertThat(preview.size(), is(2));
+            assertThat(preview.getFirst().change().previous() == null, is(true));
+            assertThat(preview.getLast().change().current() == null, is(true));
+            return false;
+        }), is(false));
+        assertThat(DerivativeLedger.read(client), is(statement));
+        assertThat(DerivativeView.importPortfolio(client, id, input, (a, b) -> true), is(true));
+        var dates = DerivativeLedger.dates(client);
+        assertThat(dates.get(id), is(DATE.plusDays(2)));
+        assertThat(dates.get(second.getUUID()), is(DATE));
+        var rows = DerivativeTable.rows(DerivativeLedger.read(client), names, second.getUUID(), dates);
+        assertThat(rows.getFirst().days(), is(2L));
+        assertThat(DerivativeView.importPortfolio(client, id, input, (a, b) -> true), is(false));
+        assertThrows(IllegalArgumentException.class,
+                        () -> DerivativeView.importPortfolio(client, id, report("20240229"), (a, b) -> true));
+        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.store(client, statement));
+        assertThat(DerivativeLedger.dates(client), is(dates));
+    }
+
+    @Test
+    public void rejectConcurrentScopedChangesAndInvalidReports()
+    {
+        var id = first.getUUID();
+        var input = report("20240301");
+        assertThrows(IllegalArgumentException.class, () -> DerivativeView.importPortfolio(client, id, input, (a, b) -> {
+            DerivativeLedger.store(client, statement);
+            return true;
+        }));
+        assertThrows(IllegalArgumentException.class,
+                        () -> DerivativeView.importPortfolio(client, id, new byte[0], (a, b) -> true));
+        assertThat(DerivativeLedger.read(client), is(statement));
+    }
+
+    @Test
+    public void compareContractsUsingNormalizedStrikesAndShowQuantityChanges()
+    {
+        var changed = new Position(first.getUUID(), "AAA", DATE, "PUT", new BigDecimal("12.5"), "USD", -3, 100, null);
+        var next = new Snapshot(DATE, List.of(changed, statement.positions().getLast()));
+        var rows = DerivativeTable.preview(statement, next, DerivativeView.portfolioNames(client), java.util.Map.of());
+        assertThat(rows.size(), is(2));
+        assertThat(rows.getFirst().change().unchanged(), is(false));
+        assertThat(rows.getFirst().change().previous().quantity(), is(-2));
+        assertThat(rows.getFirst().change().current().quantity(), is(-3));
+        assertThat(rows.getLast().change().unchanged(), is(true));
     }
 }

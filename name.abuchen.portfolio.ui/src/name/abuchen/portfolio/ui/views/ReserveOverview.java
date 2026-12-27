@@ -51,7 +51,7 @@ final class ReserveOverview
     private CTabFolder tabs;
     private CTabItem historyTab;
     private TableViewer history;
-    private String currency;
+    private Plan activePlan;
 
     ReserveOverview(Composite parent)
     {
@@ -114,8 +114,9 @@ final class ReserveOverview
         column.getColumn().setWidth(Math.max(width, column.getColumn().getWidth()));
         column.getColumn().setMoveable(true);
         column.setLabelProvider(ColumnLabelProvider.createTextProvider(e -> {
-            var item = value.apply((Row) e);
-            return item instanceof Long amount ? Values.Money.format(Money.of(currency, amount))
+            var row = (Row) e;
+            var item = value.apply(row);
+            return item instanceof Long amount ? Values.Money.format(money(activePlan, row, amount))
                             : DerivativeTable.format(item);
         }));
         ColumnViewerSorter.create(e -> value.apply((Row) e)).attachTo(history, column,
@@ -167,6 +168,21 @@ final class ReserveOverview
         return plan != null && (selected == null || selected.equals(plan.portfolio()));
     }
 
+    static Plan selectPlan(List<Plan> plans, String selected, LocalDate today)
+    {
+        if (selected == null && plans.size() != 1)
+            return null;
+
+        return plans.stream().filter(p -> applies(p, selected))
+                        .filter(p -> !p.assignments().getFirst().effective().isAfter(today))
+                        .filter(p -> !p.cutoff().isAfter(today)).findFirst().orElse(null);
+    }
+
+    static Money money(Plan plan, Row row, long amount)
+    {
+        return Money.of(plan.currencyAt(row.date()), amount);
+    }
+
     static List<Row> imported(Plan plan)
     {
         return plan.history().stream().map(e -> new Row(e.date(), e.asOf(), e.note(), e.change(), e.balance(),
@@ -178,21 +194,22 @@ final class ReserveOverview
     {
         for (Label value : values)
             value.setText("\u2014"); //$NON-NLS-1$
-        Plan plan = null;
+        history.setInput(List.of());
+        activePlan = null;
         try
         {
-            plan = ReserveLedger.read(client);
-            if (!applies(plan, selected))
+            var today = LocalDate.now();
+            activePlan = selectPlan(ReserveLedger.plans(client), selected, today);
+            if (activePlan == null)
             {
                 display(false);
                 return;
             }
             display(true);
-            currency = plan.currency();
             if (snapshot == null)
                 throw new IllegalArgumentException();
 
-            var projection = ReserveProjection.calculate(client, plan, factory, LocalDate.now());
+            var projection = ReserveProjection.calculate(client, activePlan, factory, today);
             history.setInput(projection.rows());
             if (projection.rows().isEmpty())
             {
@@ -201,17 +218,17 @@ final class ReserveOverview
             }
 
             var row = projection.rows().getLast();
-            var name = portfolios.getOrDefault(plan.portfolio(), Messages.LabelUnknown);
+            var name = portfolios.getOrDefault(activePlan.portfolio(), Messages.LabelUnknown);
             var text = MessageFormat.format(Messages.DerivativeReserveScope, name, Values.Date.format(row.date()));
             if (projection.stale())
                 text += "\n" + Messages.DerivativeReserveStale; //$NON-NLS-1$
 
-            values[0].setText(Values.Money.format(Money.of(currency, row.nominal())));
-            values[1].setText(Values.Money.format(Money.of(currency, row.cash())));
-            values[2].setText(Values.Money.format(Money.of(currency, row.balance())));
+            values[0].setText(Values.Money.format(money(activePlan, row, row.nominal())));
+            values[1].setText(Values.Money.format(money(activePlan, row, row.cash())));
+            values[2].setText(Values.Money.format(money(activePlan, row, row.balance())));
             try
             {
-                var comparison = assets(client, factory, row.date(), Money.of(currency, row.balance()));
+                var comparison = assets(client, factory, row.date(), money(activePlan, row, row.balance()));
                 values[3].setText(Values.Money.format(comparison.before()));
                 values[4].setText(Values.Money.format(comparison.after()));
             }
@@ -224,7 +241,7 @@ final class ReserveOverview
         catch (IllegalArgumentException | MonetaryException | ArithmeticException e)
         {
             display(true);
-            history.setInput(plan == null ? List.of() : imported(plan));
+            history.setInput(activePlan == null ? List.of() : imported(activePlan));
             status.setText(Messages.DerivativeReserveError);
         }
         finally

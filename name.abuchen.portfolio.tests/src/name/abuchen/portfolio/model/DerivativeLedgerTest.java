@@ -189,4 +189,44 @@ public class DerivativeLedgerTest
         assertEquals(new BigDecimal("100000000000"), p.nominal());
         assertEquals(new BigDecimal("-0.010000000000"), p.marketValue());
     }
+
+    @Test
+    public void scopedStatementsRetainDatesAndEmptyBalancesAfterReload() throws IOException
+    {
+        var firstId = first.getUUID();
+        var secondId = second.getUUID();
+        var data = DerivativeLedger.parse(client, json(POSITION.formatted(firstId)));
+        DerivativeLedger.storePortfolio(client, firstId, data);
+        assertNull(DerivativeLedger.read(client, secondId));
+        var empty = new Snapshot(data.asOf().plusDays(1), List.of());
+        DerivativeLedger.storePortfolio(client, secondId, empty);
+        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.store(client, data));
+        assertThrows(IllegalArgumentException.class, () -> DerivativeLedger.storePortfolio(client, secondId, data));
+        for (var flags : List.of(EnumSet.of(SaveFlag.XML), EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED)))
+        {
+            var file = new File(tempFolder.getRoot(), flags.contains(SaveFlag.XML) ? "scope.xml" : "scope.portfolio");
+            ClientFactory.saveAs(client, file, null, flags);
+            var copy = ClientFactory.load(file, null, new NullProgressMonitor());
+            assertEquals(74, copy.getFileVersionAfterRead());
+            assertEquals(data, DerivativeLedger.read(copy, firstId));
+            assertEquals(empty, DerivativeLedger.read(copy, secondId));
+            assertEquals(data.asOf(), DerivativeLedger.dates(copy).get(firstId));
+            assertEquals(empty.asOf(), DerivativeLedger.dates(copy).get(secondId));
+            assertNoNewTransactions(copy);
+        }
+    }
+
+    @Test
+    public void rejectMixedTargetAndRegressionsEvenWithNoPriorContracts()
+    {
+        var one = DerivativeLedger.parse(client, json(POSITION.formatted(first.getUUID())));
+        DerivativeLedger.store(client, one);
+        var invalid = new Snapshot(one.asOf().minusDays(1), List.of());
+        assertThrows(IllegalArgumentException.class,
+                        () -> DerivativeLedger.storePortfolio(client, second.getUUID(), invalid));
+        assertThrows(IllegalArgumentException.class,
+                        () -> DerivativeLedger.storePortfolio(client, second.getUUID(), one));
+        assertEquals(one, DerivativeLedger.read(client));
+        assertNoNewTransactions(client);
+    }
 }

@@ -984,6 +984,8 @@ public class ClientFactory
                 // add reserve builds and releases
             case 72: // NOSONAR
                 // retain the independent reserve history on statement imports
+            case 73: // NOSONAR
+                // support separate reporting dates and dated reserve configurations
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;

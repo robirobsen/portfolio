@@ -31,7 +31,8 @@ public class Client
         String WATCHLISTS = "watchlists"; //$NON-NLS-1$
     }
 
-    public static final int CURRENT_VERSION = 73;
+    public static final int CURRENT_VERSION = 74;
+    private static final int VERSION_BEFORE_SCOPED_STATEMENTS = 73;
     private static final int VERSION_BEFORE_RESERVE_LEDGER = 72;
     private static final int VERSION_BEFORE_RESERVES = 71;
     private static final int VERSION_BEFORE_OPTION_PREMIUMS = 70;
@@ -136,8 +137,10 @@ public class Client
         if (modelVersion != CURRENT_VERSION)
             return modelVersion;
 
-        if (ReserveLedger.isConfigured(this))
+        if (DerivativeLedger.isScoped(this) || ReserveLedger.requiresVersion74(this))
             return CURRENT_VERSION;
+        if (ReserveLedger.isConfigured(this))
+            return VERSION_BEFORE_SCOPED_STATEMENTS;
 
         // Require only the version necessary for the types actually present.
         int required = VERSION_BEFORE_OPTION_PREMIUMS;

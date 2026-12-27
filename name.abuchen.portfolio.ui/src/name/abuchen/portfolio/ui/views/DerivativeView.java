@@ -1,10 +1,13 @@
 package name.abuchen.portfolio.ui.views;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiPredicate;
@@ -29,6 +32,7 @@ import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
+import name.abuchen.portfolio.datatransfer.ibflex.IBOptionPositions;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.DerivativeLedger;
 import name.abuchen.portfolio.model.DerivativeLedger.Snapshot;
@@ -50,8 +54,7 @@ public final class DerivativeView extends AbstractFinanceView
     private DerivativeTable table;
     private String selected;
     private Map<String, String> portfolios;
-    private Snapshot snapshot;
-    private boolean invalid;
+    private DerivativeMaturities maturities;
 
     @Override
     protected String getDefaultTitle()
@@ -66,7 +69,7 @@ public final class DerivativeView extends AbstractFinanceView
         GridLayoutFactory.fillDefaults().applyTo(body);
 
         var header = new Composite(body, SWT.NONE);
-        GridLayoutFactory.swtDefaults().numColumns(3).applyTo(header);
+        GridLayoutFactory.swtDefaults().numColumns(5).applyTo(header);
         GridDataFactory.fillDefaults().grab(true, false).applyTo(header);
 
         new Label(header, SWT.NONE).setText(Messages.ColumnPortfolio);
@@ -78,12 +81,28 @@ public final class DerivativeView extends AbstractFinanceView
             refreshTable();
         });
 
+        var ibkr = new Button(header, SWT.PUSH);
+        ibkr.setText(Messages.DerivativeIBImport);
+        ibkr.addListener(SWT.Selection, e -> importOptions());
+
         var button = new Button(header, SWT.PUSH);
         button.setText(Messages.DerivativeImport);
         button.addListener(SWT.Selection, e -> importStatement());
 
+        var configure = new Button(header, SWT.PUSH);
+        configure.setText(Messages.DerivativeReserveConfigure);
+        configure.addListener(SWT.Selection, e -> {
+            var dialog = new ReservePlanDialog(getActiveShell(), getClient(), selected, factory);
+            if (dialog.open() == Window.OK)
+            {
+                selected = dialog.portfolio();
+                markDirty();
+                notifyModelUpdated();
+            }
+        });
+
         status = new Label(header, SWT.WRAP);
-        GridDataFactory.fillDefaults().span(3, 1).grab(true, false).hint(350, SWT.DEFAULT).applyTo(status);
+        GridDataFactory.fillDefaults().span(5, 1).grab(true, false).hint(350, SWT.DEFAULT).applyTo(status);
         reserves = new ReserveOverview(body);
         var tabs = new CTabFolder(body, SWT.BORDER);
         GridDataFactory.fillDefaults().grab(true, true).applyTo(tabs);
@@ -92,6 +111,7 @@ public final class DerivativeView extends AbstractFinanceView
         positions.setText(Messages.DerivativePositions);
         positions.setControl(table.getViewer().getControl());
         tabs.setSelection(0);
+        maturities = new DerivativeMaturities(tabs);
         reserves.createHistory(tabs);
         notifyModelUpdated();
         return body;
@@ -115,16 +135,6 @@ public final class DerivativeView extends AbstractFinanceView
                 portfolio.select(portfolio.getItemCount() - 1);
         });
 
-        try
-        {
-            snapshot = DerivativeLedger.read(getClient());
-            invalid = false;
-        }
-        catch (IllegalArgumentException ex)
-        {
-            snapshot = null;
-            invalid = true;
-        }
         refreshTable();
     }
 
@@ -146,12 +156,75 @@ public final class DerivativeView extends AbstractFinanceView
 
     private void refreshTable()
     {
-        var rows = DerivativeTable.rows(snapshot, portfolios, selected);
-        table.getViewer().setInput(rows);
-        String empty = invalid ? Messages.DerivativeError : Messages.DerivativeEmpty;
-        status.setText(snapshot == null ? empty : describe(snapshot, rows.size()));
+        Snapshot snapshot = null;
+        try
+        {
+            snapshot = DerivativeLedger.read(getClient(), selected);
+            var dates = DerivativeLedger.dates(getClient());
+            var rows = DerivativeTable.rows(snapshot, portfolios, selected, dates);
+            table.getViewer().setInput(rows);
+            String summary = Messages.DerivativeEmpty;
+            if (snapshot != null)
+            {
+                var day = Values.Date.format(snapshot.asOf());
+                if (selected == null)
+                {
+                    var last = dates.values().stream().max(LocalDate::compareTo).orElse(snapshot.asOf());
+                    if (last.isAfter(snapshot.asOf()))
+                        day += " – " + Values.Date.format(last); //$NON-NLS-1$
+                }
+                summary = MessageFormat.format(Messages.DerivativeStatus, day, rows.size());
+            }
+            if (selected == null && ReserveLedger.plans(getClient()).size() > 1)
+                summary += " · " + Messages.DerivativeChoosePortfolio; //$NON-NLS-1$
+            status.setText(summary);
+        }
+        catch (IllegalArgumentException ex)
+        {
+            table.getViewer().setInput(List.of());
+            status.setText(Messages.DerivativeReserveError);
+        }
         status.requestLayout();
         reserves.refresh(getClient(), factory, portfolios, selected, snapshot);
+        maturities.refresh(getClient(), factory, portfolios, selected, snapshot);
+    }
+
+    private void importOptions()
+    {
+        var dialog = new IBOptionDialog(getActiveShell(), portfolios, selected);
+        if (dialog.open() != Window.OK)
+            return;
+        try
+        {
+            var bytes = dialog.read(getActiveShell());
+            var target = dialog.portfolio();
+            if (bytes == null || !importPortfolio(getClient(), target, bytes, (previous, next) -> confirmImport(
+                            previous, next, target)))
+                return;
+            selected = target;
+            markDirty();
+            notifyModelUpdated();
+        }
+        catch (InterruptedException cancelled)
+        {
+            // The user cancelled the progress dialog.
+        }
+        catch (IOException | InvocationTargetException | IllegalArgumentException e)
+        {
+            MessageDialog.openError(getActiveShell(), Messages.DerivativeIBImport, Messages.DerivativeIBError);
+        }
+    }
+
+    static boolean importPortfolio(Client client, String target, byte[] input, BiPredicate<Snapshot, Snapshot> confirm)
+    {
+        var data = IBOptionPositions.parse(input, target);
+        var previous = DerivativeLedger.read(client, target);
+        if (!confirm.test(previous, data) || data.equals(previous))
+            return false;
+        if (!Objects.equals(previous, DerivativeLedger.read(client, target)))
+            throw new IllegalArgumentException();
+        DerivativeLedger.storePortfolio(client, target, data);
+        return true;
     }
 
     private static String describe(Snapshot data, int count)
@@ -171,7 +244,7 @@ public final class DerivativeView extends AbstractFinanceView
 
         try
         {
-            if (!importStatement(getClient(), Path.of(file), this::confirmImport))
+            if (!importStatement(getClient(), Path.of(file), (a, b) -> confirmImport(a, b, null)))
                 return;
             markDirty();
             selected = null;
@@ -183,21 +256,30 @@ public final class DerivativeView extends AbstractFinanceView
         }
     }
 
-    private boolean confirmImport(Snapshot previous, Snapshot data)
+    private boolean confirmImport(Snapshot previous, Snapshot data, String target)
     {
-        var plan = ReserveLedger.read(getClient());
-        if (plan != null && !data.asOf().isAfter(plan.cutoff()) && !data.equals(previous))
+        var dates = DerivativeLedger.dates(getClient());
+        var cutoff = ReserveLedger.plans(getClient()).stream()
+                        .filter(p -> target == null || p.portfolio().equals(target)).map(ReserveLedger.Plan::cutoff)
+                        .max(LocalDate::compareTo);
+        if (cutoff.isPresent() && !data.asOf().isAfter(cutoff.get()) && !data.equals(previous))
         {
             MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle,
-                            Messages.DerivativeOlder + " " + Values.Date.format(plan.cutoff())); //$NON-NLS-1$
+                            Messages.DerivativeReserveEffective + " " + Values.Date.format(cutoff.get().plusDays(1))); //$NON-NLS-1$
             return false;
         }
-        if (previous != null && data.asOf().isBefore(previous.asOf()))
+        if (dates.entrySet().stream().anyMatch(e -> (target == null || target.equals(e.getKey()))
+                        && e.getValue().isAfter(data.asOf())))
         {
             MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle, Messages.DerivativeOlder);
             return false;
         }
-        return new Preview(getActiveShell(), previous, data, portfolios).open() == Window.OK;
+        if (new Preview(getActiveShell(), previous, data, portfolios, dates, target).open() != Window.OK)
+            return false;
+
+        return !data.positions().isEmpty() || MessageDialog.openConfirm(getActiveShell(), Messages.DerivativeTitle,
+                        (target == null ? Messages.DerivativeAll : portfolios.get(target)) + "\n" //$NON-NLS-1$
+                                        + Messages.DerivativeIBEmpty);
     }
 
     static boolean importStatement(Client client, Path file, BiPredicate<Snapshot, Snapshot> confirm) throws IOException
@@ -207,10 +289,11 @@ public final class DerivativeView extends AbstractFinanceView
 
         var data = DerivativeLedger.parse(client, Files.readString(file));
         var previous = DerivativeLedger.read(client);
+        var dates = DerivativeLedger.dates(client);
         if (!confirm.test(previous, data) || data.equals(previous))
             return false;
 
-        if (!Objects.equals(previous, DerivativeLedger.read(client)))
+        if (!Objects.equals(previous, DerivativeLedger.read(client)) || !dates.equals(DerivativeLedger.dates(client)))
             throw new IllegalArgumentException();
 
         DerivativeLedger.store(client, data);
@@ -222,10 +305,15 @@ public final class DerivativeView extends AbstractFinanceView
         private final Snapshot previous;
         private final Snapshot data;
         private final Map<String, String> portfolios;
+        private final Map<String, LocalDate> dates;
+        private final String target;
 
-        Preview(Shell shell, Snapshot previous, Snapshot data, Map<String, String> portfolios)
+        Preview(Shell shell, Snapshot previous, Snapshot data, Map<String, String> portfolios,
+                        Map<String, LocalDate> dates, String target)
         {
             super(shell);
+            this.dates = dates;
+            this.target = target;
             this.previous = previous;
             this.data = data;
             this.portfolios = portfolios;
@@ -236,7 +324,7 @@ public final class DerivativeView extends AbstractFinanceView
         protected void configureShell(Shell shell)
         {
             super.configureShell(shell);
-            shell.setText(Messages.DerivativeImport);
+            shell.setText(target == null ? Messages.DerivativeImport : Messages.DerivativeIBImport);
         }
 
         @Override
@@ -244,15 +332,16 @@ public final class DerivativeView extends AbstractFinanceView
         {
             var body = (Composite) super.createDialogArea(parent);
             var notice = new Label(body, SWT.WRAP);
-            notice.setText(Messages.DerivativeReplace);
+            notice.setText(target == null ? Messages.DerivativeReplace
+                            : portfolios.get(target).replace("&", "&&") + "\n" + Messages.DerivativeIBReplace); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
             GridDataFactory.fillDefaults().grab(true, false).hint(600, SWT.DEFAULT).applyTo(notice);
             if (previous != null)
                 new Label(body, SWT.NONE).setText(MessageFormat.format(Messages.DerivativePrevious,
                                 Values.Date.format(previous.asOf()), previous.positions().size()));
             new Label(body, SWT.NONE).setText(describe(data, data.positions().size()));
 
-            var preview = new DerivativeTable(body).getViewer();
-            preview.setInput(DerivativeTable.rows(data, portfolios, null));
+            var preview = new DerivativeTable(body, true).getViewer();
+            preview.setInput(DerivativeTable.preview(previous, data, portfolios, dates));
             GridDataFactory.fillDefaults().grab(true, true).hint(950, 270).applyTo(preview.getControl());
             return body;
         }

@@ -7,12 +7,15 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
@@ -26,6 +29,7 @@ import name.abuchen.portfolio.money.CurrencyUnit;
 public final class DerivativeLedger
 {
     private static final String PROPERTY = "name.abuchen.portfolio.derivatives.v1"; //$NON-NLS-1$
+    private static final String SCOPED = "name.abuchen.portfolio.derivatives.byPortfolio.v1"; //$NON-NLS-1$
     public static final int MAX_JSON_LENGTH = 4 * 1024 * 1024;
     public static final int MAX_POSITIONS = 10_000;
 
@@ -109,33 +113,154 @@ public final class DerivativeLedger
         }
     }
 
-    /**
-     * Read the statement as reported, including historical references to
-     * portfolios removed since import. Returns null if no statement exists.
-     * New imports must still resolve every portfolio in parse and store.
-     */
-    public static Snapshot read(Client client)
+    /** Missing from the new statement does not identify assignment, expiry or a closing trade. */
+    public record Change(Position previous, Position current)
     {
-        var json = client.getProperty(PROPERTY);
-        return json == null ? null : decode(json);
+        public boolean unchanged()
+        {
+            return previous != null && current != null && previous.quantity() == current.quantity()
+                            && previous.multiplier() == current.multiplier()
+                            && (previous.mark() == null ? current.mark() == null
+                                            : current.mark() != null && previous.mark().compareTo(current.mark()) == 0);
+        }
     }
 
-    /**
-     * Replaces the complete statement across all portfolios. An empty list
-     * explicitly records that the broker reported no open short options.
-     */
+    public static List<Change> changes(Snapshot previous, Snapshot current)
+    {
+        var before = new LinkedHashMap<Contract, Position>();
+        if (previous != null)
+            previous.positions().forEach(p -> before.put(new Contract(p), p));
+
+        var changes = new ArrayList<Change>();
+        for (var position : current.positions())
+            changes.add(new Change(before.remove(new Contract(position)), position));
+        before.values().forEach(p -> changes.add(new Change(p, null)));
+        return List.copyOf(changes);
+    }
+
+    /* package */ static boolean isScoped(Client client)
+    {
+        return client.hasProperty(SCOPED);
+    }
+
+    /** The combined display uses the earliest date. Read each portfolio for its actual statement date. */
+    public static Snapshot read(Client client)
+    {
+        if (!isScoped(client))
+        {
+            var json = client.getProperty(PROPERTY);
+            return json == null ? null : decode(json);
+        }
+
+        return combine(readScoped(client));
+    }
+
+    public static Snapshot read(Client client, String portfolio)
+    {
+        if (portfolio == null)
+            return read(client);
+        if (isScoped(client))
+            return readScoped(client).get(portfolio);
+        var all = read(client);
+        return all == null ? null : subset(all, portfolio);
+    }
+
+    private static Snapshot subset(Snapshot data, String portfolio)
+    {
+        return new Snapshot(data.asOf(), data.positions().stream().filter(p -> p.portfolio().equals(portfolio)).toList());
+    }
+
+    private static Snapshot combine(Map<String, Snapshot> reports)
+    {
+        var date = reports.values().stream().map(Snapshot::asOf).min(LocalDate::compareTo)
+                        .orElseThrow(IllegalArgumentException::new);
+        return new Snapshot(date, reports.values().stream().flatMap(s -> s.positions().stream()).toList());
+    }
+
+    private static Map<String, Snapshot> readScoped(Client client)
+    {
+        var json = client.getProperty(SCOPED);
+        require(json != null && json.length() <= MAX_JSON_LENGTH && !client.hasProperty(PROPERTY));
+        var reports = new LinkedHashMap<String, Snapshot>();
+        try (var reader = new JsonReader(new StringReader(json)))
+        {
+            reader.setStrictness(Strictness.STRICT);
+            reader.beginObject();
+            while (reader.hasNext())
+            {
+                var id = reader.nextName();
+                require(UUID.fromString(id).toString().equals(id) && !reports.containsKey(id));
+                var report = decode(JsonParser.parseReader(reader).toString());
+                require(report.positions().stream().allMatch(p -> id.equals(p.portfolio())));
+                reports.put(id, report);
+            }
+            reader.endObject();
+            require(reader.peek() == JsonToken.END_DOCUMENT && !reports.isEmpty());
+            return reports;
+        }
+        catch (IOException | RuntimeException e)
+        {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    public static Map<String, LocalDate> dates(Client client)
+    {
+        var dates = new LinkedHashMap<String, LocalDate>();
+        if (isScoped(client))
+            readScoped(client).forEach((id, report) -> dates.put(id, report.asOf()));
+        else
+        {
+            var all = read(client);
+            if (all != null)
+            {
+                client.getPortfolios().forEach(p -> dates.put(p.getUUID(), all.asOf()));
+                all.positions().forEach(p -> dates.put(p.portfolio(), all.asOf()));
+            }
+        }
+        return Map.copyOf(dates);
+    }
+
+    /** Replace a single portfolio, leaving every other statement and its date unchanged. */
+    public static void storePortfolio(Client client, String portfolio, Snapshot data)
+    {
+        validatePortfolios(client, data);
+        require(client.getPortfolios().stream().anyMatch(p -> p.getUUID().equals(portfolio)));
+        require(data.positions().stream().allMatch(p -> p.portfolio().equals(portfolio)));
+        var reports = new LinkedHashMap<String, Snapshot>();
+        if (isScoped(client))
+            reports.putAll(readScoped(client));
+        else
+        {
+            var all = read(client);
+            if (all != null)
+                dates(client).keySet().stream().sorted().forEach(id -> reports.put(id, subset(all, id)));
+        }
+        var previous = reports.get(portfolio);
+        if (data.equals(previous))
+            return;
+        require(previous == null || !data.asOf().isBefore(previous.asOf()));
+        reports.put(portfolio, data);
+        combine(reports);
+        var obj = new JsonObject();
+        reports.forEach((id, value) -> obj.add(id, JsonParser.parseString(export(value))));
+        var json = obj.toString();
+        require(json.length() <= MAX_JSON_LENGTH);
+        ReserveLedger.recordStatement(client, data, portfolio);
+        client.removeProperty(PROPERTY);
+        client.setProperty(SCOPED, json);
+    }
+
+    /** Replace the complete statement across all portfolios, including any previously scoped positions. */
     public static void store(Client client, Snapshot data)
     {
         validatePortfolios(client, data);
         var json = export(data);
-        var previous = client.getProperty(PROPERTY);
-        if (json.equals(previous))
+        if (json.equals(client.getProperty(PROPERTY)) && !isScoped(client))
             return;
-
-        // A portfolio referenced by an older statement may since have been
-        // deleted. Only its as-of date matters when replacing that statement.
-        require(previous == null || !data.asOf().isBefore(decode(previous).asOf()));
-        ReserveLedger.recordStatement(client, data);
+        require(dates(client).values().stream().noneMatch(d -> d.isAfter(data.asOf())));
+        ReserveLedger.recordStatement(client, data, null);
+        client.removeProperty(SCOPED);
         client.setProperty(PROPERTY, json);
     }
 

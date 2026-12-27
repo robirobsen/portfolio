@@ -26,6 +26,9 @@ import name.abuchen.portfolio.model.DerivativeLedger.Position;
 import name.abuchen.portfolio.model.DerivativeLedger.Snapshot;
 import name.abuchen.portfolio.model.ReserveLedger.Entry;
 import name.abuchen.portfolio.model.ReserveLedger.Plan;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.money.ExchangeRateTimeSeries;
+import name.abuchen.portfolio.money.FixedExchangeRateTimeSeries;
 
 @SuppressWarnings("nls")
 public class ReserveLedgerTest
@@ -142,5 +145,134 @@ public class ReserveLedgerTest
                         () -> new Entry(entry.uuid(), first, first, "", 10, 10, 30, 25));
         assertThrows(IllegalArgumentException.class, () -> new Plan(plan.portfolio(), List.of(cash.getUUID(),
                         cash.getUUID()), "USD", List.of(entry), plan.statements()));
+    }
+
+    @Test
+    public void testPortfolioWithoutOpeningAccountStartsAtConfigurationDate()
+    {
+        client.removeAccount(internal);
+        var day = first.plusDays(2);
+        var ids = List.of(cash.getUUID());
+        var preview = ReserveLedger.preview(client, portfolio.getUUID(), ids, "USD", day);
+        assertFalse(ReserveLedger.isConfigured(client));
+        assertNull(ReserveLedger.read(client));
+        assertEquals(preview, ReserveLedger.configure(client, portfolio.getUUID(), ids, "USD", day));
+        assertTrue(ReserveLedger.requiresVersion74(client));
+        assertEquals(74, client.getVersionForWriting());
+        var projection = ReserveProjection.calculate(client, preview, new ExchangeRateProviderFactory(client), day);
+        assertEquals(1, projection.rows().size());
+        var row = projection.rows().getFirst();
+        assertFalse(row.imported());
+        assertEquals(1000_00, row.change());
+        assertEquals(first, row.asOf());
+        assertEquals(day, row.date());
+        assertTrue(client.getAllTransactions().isEmpty());
+    }
+
+    @Test
+    public void testPlanWithoutReportedPositionsIsNotImplicitlyEmpty()
+    {
+        var empty = new Client();
+        var account = new AccountBuilder("USD").addTo(empty);
+        var p = new Portfolio("Other");
+        p.setReferenceAccount(account);
+        empty.addPortfolio(p);
+        var ids = List.of(account.getUUID());
+        assertThrows(IllegalArgumentException.class,
+                        () -> ReserveLedger.configure(empty, p.getUUID(), ids, "USD", first));
+        DerivativeLedger.storePortfolio(empty, p.getUUID(), new Snapshot(first, List.of()));
+        var configured = ReserveLedger.configure(empty, p.getUUID(), ids, "USD", first);
+        var projection = ReserveProjection.calculate(empty, configured, new ExchangeRateProviderFactory(empty), first);
+        assertEquals(0, projection.rows().getFirst().balance());
+    }
+
+    @Test
+    public void testChangesCannotOverwriteEarlierCashEventsOrDoubleCountAccounts()
+    {
+        ReserveLedger.migrate(client, internal, plan);
+        var other = new AccountBuilder("USD").addTo(client);
+        var p = new Portfolio("Other");
+        p.setReferenceAccount(other);
+        client.addPortfolio(p);
+        var day = first.plusDays(4);
+        var old = List.of(cash.getUUID());
+        var next = List.of(other.getUUID());
+        cash.addTransaction(new AccountTransaction(day.minusDays(1).atStartOfDay(), "USD", 20_00, null, Type.DEPOSIT));
+        assertThrows(IllegalArgumentException.class,
+                        () -> ReserveLedger.configure(client, portfolio.getUUID(), next, "USD", day.minusDays(2)));
+        assertThrows(IllegalArgumentException.class, () -> ReserveLedger.configure(client, p.getUUID(), old, "USD", day));
+        assertEquals(plan, ReserveLedger.read(client));
+        var revised = ReserveLedger.configure(client, portfolio.getUUID(), next, "USD", day);
+        assertEquals(old, revised.accountsAt(day.minusDays(1)));
+        assertEquals(next, revised.accountsAt(day));
+        assertThrows(IllegalArgumentException.class,
+                        () -> ReserveLedger.configure(client, p.getUUID(), old, "USD", day.minusDays(1)));
+        ReserveLedger.configure(client, p.getUUID(), old, "USD", day);
+        assertEquals(2, ReserveLedger.plans(client).size());
+        var result = ReserveProjection.calculate(client, revised, new ExchangeRateProviderFactory(client), day);
+        assertEquals(3, result.rows().size());
+        assertEquals(980_00, result.rows().get(1).balance());
+        assertEquals(1000_00, result.rows().getLast().balance());
+        assertEquals(20_00, result.rows().getLast().change());
+    }
+
+    @Test
+    public void testCurrencyChangeConvertsPriorReserveWithoutRelabelingHistory()
+    {
+        ReserveLedger.migrate(client, internal, plan);
+        var day = first.plusDays(2);
+        var changed = ReserveLedger.configure(client, portfolio.getUUID(), plan.accounts(), "EUR", day);
+        assertEquals("USD", changed.currencyAt(first));
+        assertEquals("EUR", changed.currencyAt(day));
+        var rates = new ExchangeRateProviderFactory(client)
+        {
+            @Override
+            public boolean hasTimeSeries(String source, String target)
+            {
+                return "USD".equals(source) && "EUR".equals(target);
+            }
+
+            @Override
+            public ExchangeRateTimeSeries getTimeSeries(String source, String target)
+            {
+                return new FixedExchangeRateTimeSeries(null, 1, new BigDecimal("0.8"), source, target);
+            }
+        };
+        var rows = ReserveProjection.calculate(client, changed, rates, day).rows();
+        assertEquals(2, rows.size());
+        assertEquals(1000_00, rows.getFirst().balance());
+        assertEquals(800_00, rows.getLast().balance());
+        assertEquals(0, rows.getLast().change());
+        assertEquals(plan.history(), changed.history());
+    }
+
+    @Test
+    public void testScopedStatementsAndIndependentPlansSurviveReopening() throws IOException
+    {
+        ReserveLedger.migrate(client, internal, plan);
+        var second = new Portfolio("Other");
+        var other = new AccountBuilder("EUR").addTo(client);
+        second.setReferenceAccount(other);
+        client.addPortfolio(second);
+        var initial = new Snapshot(first.plusDays(1), List.of());
+        DerivativeLedger.storePortfolio(client, second.getUUID(), initial);
+        assertEquals(plan, ReserveLedger.read(client));
+        var next = ReserveLedger.configure(client, second.getUUID(), List.of(other.getUUID()), "EUR", initial.asOf());
+        var replacement = new Snapshot(first.plusDays(3), List.of());
+        DerivativeLedger.storePortfolio(client, portfolio.getUUID(), replacement);
+        var updated = ReserveLedger.plans(client);
+        assertEquals(next, updated.getLast());
+        assertEquals(2, updated.getFirst().statements().size());
+        assertEquals(replacement, updated.getFirst().statements().getLast());
+        for (var flags : List.of(EnumSet.of(SaveFlag.XML), EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED)))
+        {
+            var file = tempFolder.newFile();
+            ClientFactory.saveAs(client, file, null, flags);
+            var restored = ClientFactory.load(file, null, new NullProgressMonitor());
+            assertEquals(74, restored.getFileVersionAfterRead());
+            assertEquals(updated, ReserveLedger.plans(restored));
+            assertEquals(initial, DerivativeLedger.read(restored, second.getUUID()));
+            assertEquals(replacement, DerivativeLedger.read(restored, portfolio.getUUID()));
+        }
     }
 }

@@ -2,7 +2,7 @@
 
 Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance](https://github.com/portfolio-performance/portfolio). Der Zweig [integration/desktop](https://github.com/robirobsen/portfolio/tree/integration/desktop) enthält die hier beschriebenen Änderungen. [master](https://github.com/robirobsen/portfolio/tree/master) bleibt der Vergleichsstand des Originals.
 
-**Bitte nur mit einer separaten Dateikopie testen.** Dateien mit Optionsprämien benötigen mindestens Format 71. Manuelle Rückstellungen erfordern Format 72, die automatische Berechnung mit separater Historie erfordert Format 73. Diese Formate sind experimentell. Ältere Programme können die Datei dann nicht mehr öffnen. Die offiziellen Downloads und Updates enthalten die Änderungen dieses Forks nicht. Es gibt hier derzeit Quellcode, kein eigenes Installationspaket.
+**Bitte nur mit einer separaten Dateikopie testen.** Dateien mit Optionsprämien benötigen mindestens Format 71. Manuelle Rückstellungen erfordern Format 72, die automatische Berechnung mit separater Historie erfordert Format 73. Für getrennte Stichtage je Depot und die Einrichtung von Rückstellungen in der App gilt Format 74. Reines Anzeigen ändert den Versionsbedarf nicht. Diese Formate sind experimentell. Ältere Programme können die Datei dann nicht mehr öffnen. Die offiziellen Downloads und Updates enthalten die Änderungen dieses Forks nicht. Es gibt hier derzeit Quellcode, kein eigenes Installationspaket.
 
 ## Was ist neu?
 
@@ -13,6 +13,9 @@ Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance]
 | Frühere Zinsbuchungen umstellen | Mit `pp_reclassify_option_premiums` bis zu 200 einzeln belegte Einträge prüfen und gemeinsam umstellen. Buchungskennung, Notiz, Konto, Datum und Betrag bleiben erhalten. | Nur im Fork |
 | Automatische Rückstellungen | Offene Short-Puts und zugeordnete Cashkonten auswerten. Im Bereich Derivate den Bedarf, die Historie und das Vermögen vor und nach Abzug vergleichen. | Nur im Fork |
 | Offene Optionen | Unter **Berichte → Performance → Derivate** die gemeldeten Short Calls und Short Puts für alle Depots oder ein einzelnes Depot ansehen. | Nur im Fork |
+| IBKR-Import | Über **IBKR…** den vollständigen Short-Optionsbestand eines Depots per Flex Web Service, Flex-XML oder Activity-CSV prüfen und übernehmen. | Nur im Fork |
+| Fälligkeiten | Pro Depot und Verfallstag Kontrakte, Put-Verpflichtung, zusätzlichen und kumulierten Bedarf prüfen. | Nur im Fork |
+| Rückstellungen einrichten | Je Depot Geldkonten, Zielwährung und Gültigkeitsdatum festlegen. | Nur im Fork |
 
 Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Titel und der Dialog **Über Portfolio Performance** kennzeichnen die RM Edition. Für den lokalen Server gibt es eine [Anleitung mit Beispielen](name.abuchen.portfolio.rest/README.md), den [REST-Vertrag](name.abuchen.portfolio.rest/openapi.yaml) und die [MCP-Werkzeuge](name.abuchen.portfolio.rest/mcp-tools.json).
 
@@ -20,16 +23,27 @@ Die beiden Vorschläge können unabhängig voneinander geprüft werden. Der Tite
 
 ## Rückstellungen unter Derivate
 
-In einer dafür eingerichteten Datei zeigt **Berichte → Performance → Derivate** die offenen Positionen und den **Rückstellungsverlauf**. Die Planung kann für ein Depot und mehrere zugeordnete Geldkonten eingerichtet werden. Für den Vergleich vor und nach Abzug zählt das Gesamtvermögen der Datei am Berechnungstag. Die reguläre Rendite und die Kontosalden enthalten keinen Planungsabzug.
+In einer dafür eingerichteten Datei zeigt **Berichte → Performance → Derivate** die offenen Positionen und den **Rückstellungsverlauf**. Unter **Rückstellungen einrichten** wählst du nach dem ersten Positionsimport das Depot, ein oder mehrere Geldkonten, die Zielwährung und das Gültigkeitsdatum. Jedes Geldkonto kann am selben Tag nur einem Depot zugeordnet sein. Ein Wechsel erhält die bisherige Historie in der jeweiligen Währung. Bei mehreren eingerichteten Depots wähle für den Verlauf oben ein einzelnes Depot. Für den Vergleich vor und nach Abzug zählt das Gesamtvermögen der Datei am Berechnungstag. Die reguläre Rendite und die Kontosalden enthalten keinen Planungsabzug.
 
 Bei offenen Short-Puts entspricht der Bedarf der positiven Differenz zwischen der Summe der Ausübungspreise mal Kontraktzahl mal Multiplikator und dem saldierten Guthaben. Ein negativer Geldsaldo erhöht die Deckungslücke. Ohne offene Puts beträgt der Bedarf null. Calls bleiben getrennt. Das ist eine eigene Planungsgröße. Der Broker kann andere Sicherheiten verlangen.
 
 - Ein vollständiger neuer Positionsbestand oder eine Buchung auf den zugeordneten Konten löst eine Neuberechnung für den betreffenden Tag aus. PP berücksichtigt die jeweiligen Währungen und die zum Stichtag verfügbaren Kurse. Reine Kursschwankungen erzeugen keine täglichen Bewegungen.
 - Bei einer Änderung der offenen Kontrakte ist ein neuer vollständiger Derivatebestand erforderlich. Ein Tagesbestand kann korrigiert werden. Frühere Stichtage bleiben erhalten. Nach ungeklärtem Verfall erscheint ein Hinweis. Fehlende Wechselkurse werden nicht als 1:1 angenommen.
-- Die Umstellung einer vorhandenen Datei erfordert eine geprüfte Zuordnung von Depot, Konten, Währung und historischen Beträgen im Datenmodell über `ReserveLedger.migrate`. Es gibt dafür noch keinen Einrichtungsdialog. Der bisherige Verlauf bleibt mit Buchungskennungen, Notizen und Bezugsdaten erhalten. Nur Positionen nach Abschluss des übernommenen Zeitraums aktualisieren die Projektion.
+- Die Übernahme bereits gebuchter manueller Rückstellungen aus einem älteren Nebenbuch erfordert eine geprüfte Zuordnung von Depot, Konten, Währung und historischen Beträgen im Datenmodell über `ReserveLedger.migrate`. Der Einrichtungsdialog migriert keine manuellen Buchungen. Der bisherige Verlauf bleibt mit Buchungskennungen, Notizen und Bezugsdaten erhalten. Nur Positionen nach Abschluss des übernommenen Zeitraums aktualisieren die Projektion.
 - Für bestehende Dateien ohne Automatik bleiben die manuellen Buchungsarten und die Zahlungsanalyse verfügbar. In Dateien mit Automatik sperrt die RM Edition zusätzliche manuelle Rückstellungen über die Buchungsmenüs, CSV, REST und MCP.
 
+Im Reiter **Fälligkeiten** wird der verfügbare Saldo je Depot einmal auf die Short-Puts in zeitlicher Reihenfolge verteilt. Der Mehrbedarf einer Zeile ist die zusätzliche Finanzierung für diesen Termin. Die letzte kumulierte Summe entspricht bei vollständigen Daten dem Rückstellungsbedarf. Beträge in unterschiedlichen Währungen und kumulierte Zeilen dürfen nicht addiert werden.
+
 ## Derivatebestand importieren
+
+### IBKR für ein Depot
+
+1. **Berichte → Performance → Derivate → IBKR…** öffnen und das Zieldepot prüfen. Ein Bericht darf nur ein Konto enthalten. Filter, die offene Optionen ausblenden, vor dem Export entfernen.
+2. Einen vollständigen **Activity-CSV** im unterstützten deutschen oder englischen Berichtsformat oder eine **Flex-XML** auswählen. Für einen direkten Abruf den **IBKR Flex Web Service** auswählen und Abfrage-ID und Flex Token eingeben. Die App fordert den Bericht einmalig an und speichert die Zugangsdaten nicht. [Anleitung von IBKR](https://www.interactivebrokers.com/docs/web-api/flex-web-service/using-flex-web-service/generate-the-report)
+3. Für Flex eine Activity-Abfrage in XML mit **Open Positions** und Detailstufe **SUMMARY** verwenden. Der Bericht muss Konto und Stichtag sowie Anlageklasse, Basiswert, Währung, Verfall, Put/Call, Strike, Multiplikator und Positionsmenge enthalten. Der Schlusskurs ist optional. Ein Bericht ohne Positionsabschnitt genügt nicht. Für die Bestätigung eines leeren Bestands eine ausdrückliche vollständige Meldung verwenden.
+4. Neue, geänderte und fehlende Positionen in der Vorschau vergleichen. Erst nach Bestätigung wird der Stand des gewählten Depots ersetzt. Andere Depots behalten ihre Stichtage. Ein fehlender Kontrakt kann zurückgekauft, verfallen oder zugeteilt worden sein. Den Grund anhand der Abrechnung prüfen. Der Import erzeugt keine Prämien, Käufe oder Verkäufe.
+
+### JSON für alle Depots
 
 Die Ansicht zeigt den zuletzt importierten Stichtag. Sie bezieht keine Livekurse und verändert weder den Depotwert noch den Kontostand. Aus einer Prämie allein lässt sich kein offener Kontrakt ableiten. Im Fenster **Derivate** kannst du eine JSON-Datei prüfen und anschließend den gesamten Bestand aller Depots ersetzen. Ein älterer Stand wird abgelehnt. Ein ausdrücklich bestätigtes leeres Array entfernt alle Positionen aus der Ansicht.
 
@@ -58,7 +72,7 @@ Der Nominalwert im Beispiel beträgt 5.000 EUR. Der Marktwert der Short-Position
 
 ## English summary
 
-This experimental source branch combines desktop transaction tools, separate option premium cash flows, internal reserves, a preview-based reclassification of selected interest entries and a statement view for open short options. Only the transaction tools and option premium cash flows have been submitted upstream. Use a disposable copy. Premiums require experimental format 71, manual reserves require format 72 and the automatic reserve history requires format 73. With a configured plan, new dated short-option statements and cash changes recalculate put funding requirements independently of account balances and returns. Older versions cannot open these files. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
+This experimental source branch combines desktop transaction tools, separate option premium cash flows, internal reserves, a preview-based reclassification of selected interest entries and a statement view for open short options. Only the transaction tools and option premium cash flows have been submitted upstream. Use a disposable copy. Premiums require experimental format 71, manual reserves require format 72 and the automatic reserve history requires format 73. Portfolio-specific imports and account settings require format 74. Use the IBKR Flex Web Service, Flex XML or an Activity CSV for one portfolio. Review the changes before replacing positions. JSON replaces all portfolios. The maturity view applies cash once per portfolio in expiry order. With a configured plan, new dated short-option statements and cash changes recalculate put funding requirements independently of account balances and returns. Older versions cannot open these files. Paired clients can write to shared files. See the [server documentation](name.abuchen.portfolio.rest/README.md) for examples.
 
 ---
 

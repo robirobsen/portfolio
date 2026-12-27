@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import com.google.gson.JsonArray;
@@ -19,6 +20,7 @@ import name.abuchen.portfolio.money.CurrencyUnit;
 public final class ReserveLedger
 {
     private static final String PROPERTY = "name.abuchen.portfolio.reserve.v1";
+    private static final String CONFIGURED = "name.abuchen.portfolio.reserve.v2";
     private static final int MAX_LENGTH = 16 * 1024 * 1024;
 
     private ReserveLedger()
@@ -37,18 +39,32 @@ public final class ReserveLedger
         }
     }
 
-    public record Plan(String portfolio, List<String> accounts, String currency, List<Entry> history,
-                    List<Snapshot> statements)
+    public record Assignment(LocalDate effective, List<String> accounts, String currency)
     {
-        public Plan
+        public Assignment
         {
             accounts = List.copyOf(accounts);
+            require(effective != null && !effective.isAfter(LocalDate.now()));
+            require(currency != null && CurrencyUnit.getInstance(currency) != null);
+            require(!accounts.isEmpty() && accounts.stream().allMatch(ReserveLedger::validId));
+            require(new HashSet<>(accounts).size() == accounts.size());
+        }
+    }
+
+    public record Plan(String portfolio, List<Entry> history, List<Snapshot> statements, List<Assignment> assignments)
+    {
+        public Plan(String portfolio, List<String> accounts, String currency, List<Entry> history, List<Snapshot> statements)
+        {
+            this(portfolio, history, statements, List.of(new Assignment(history.isEmpty() && !statements.isEmpty()
+                            ? statements.getFirst().asOf() : LocalDate.MIN, accounts, currency)));
+        }
+
+        public Plan
+        {
             history = List.copyOf(history);
             statements = List.copyOf(statements);
-            require(validId(portfolio) && currency != null && CurrencyUnit.getInstance(currency) != null);
-            require(!accounts.isEmpty() && accounts.stream().allMatch(ReserveLedger::validId));
-            require(new HashSet<>(accounts).size() == accounts.size() && !accounts.contains(portfolio));
-            require(!history.isEmpty() && !statements.isEmpty());
+            assignments = List.copyOf(assignments);
+            require(validId(portfolio) && !statements.isEmpty() && !assignments.isEmpty());
 
             var ids = new HashSet<String>();
             var last = LocalDate.MIN;
@@ -67,9 +83,60 @@ public final class ReserveLedger
                 require(statement.asOf().isAfter(last));
                 last = statement.asOf();
             }
+
+            var start = assignments.getFirst().effective();
+            if (history.isEmpty())
+                require(!start.isBefore(statements.getFirst().asOf()));
+            else
+                require(start.equals(LocalDate.MIN));
+
+            last = history.isEmpty() ? start : endOfHistory(history);
+            for (int i = 0; i < assignments.size(); i++)
+            {
+                var assignment = assignments.get(i);
+                require(!assignment.accounts().contains(portfolio));
+                if (i > 0)
+                {
+                    require(assignment.effective().isAfter(last));
+                    last = assignment.effective();
+                }
+            }
+        }
+
+        public String currency()
+        {
+            return assignments.getLast().currency();
+        }
+
+        public List<String> accounts()
+        {
+            return assignments.getLast().accounts();
+        }
+
+        public String currencyAt(LocalDate day)
+        {
+            return assignmentAt(day).currency();
+        }
+
+        public List<String> accountsAt(LocalDate day)
+        {
+            return day.isBefore(assignments.getFirst().effective()) ? List.of() : assignmentAt(day).accounts();
+        }
+
+        private Assignment assignmentAt(LocalDate day)
+        {
+            for (var assignment : assignments.reversed())
+                if (!day.isBefore(assignment.effective()))
+                    return assignment;
+            throw new IllegalArgumentException();
         }
 
         public LocalDate cutoff()
+        {
+            return history.isEmpty() ? LocalDate.MIN : endOfHistory(history);
+        }
+
+        private static LocalDate endOfHistory(List<Entry> history)
         {
             var last = history.getLast();
             return last.asOf().isAfter(last.date()) ? last.asOf() : last.date();
@@ -78,45 +145,190 @@ public final class ReserveLedger
 
     public static boolean isConfigured(Client client)
     {
-        return client.hasProperty(PROPERTY);
+        return client.hasProperty(PROPERTY) || requiresVersion74(client);
+    }
+
+    public static boolean requiresVersion74(Client client)
+    {
+        return client.hasProperty(CONFIGURED);
     }
 
     public static Plan read(Client client)
     {
-        var json = client.getProperty(PROPERTY);
+        var all = plans(client);
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    public static List<Plan> plans(Client client)
+    {
+        boolean modern = requiresVersion74(client);
+        var json = client.getProperty(modern ? CONFIGURED : PROPERTY);
         if (json == null)
-            return null;
+            return List.of();
 
         try
         {
             require(json.length() <= MAX_LENGTH);
             var obj = JsonParser.parseString(json).getAsJsonObject();
-            var accounts = new ArrayList<String>();
-            for (var id : obj.getAsJsonArray("accounts"))
-                accounts.add(id.getAsString());
-
-            var history = new ArrayList<Entry>();
-            for (var item : obj.getAsJsonArray("history"))
+            var plans = new ArrayList<Plan>();
+            if (modern)
             {
-                var e = item.getAsJsonObject();
-                history.add(new Entry(e.get("uuid").getAsString(), LocalDate.parse(e.get("date").getAsString()),
-                                LocalDate.parse(e.get("asOf").getAsString()), e.get("note").getAsString(),
-                                amount(e, "change"), amount(e, "balance"), amount(e, "nominal"), amount(e, "cash")));
+                for (var item : obj.getAsJsonArray("plans"))
+                    plans.add(decode(item.getAsJsonObject(), true));
             }
+            else
+                plans.add(decode(obj, false));
 
-            var statements = new ArrayList<Snapshot>();
-            for (var item : obj.getAsJsonArray("statements"))
-                statements.add(DerivativeLedger.decode(item.toString()));
-
-            var plan = new Plan(obj.get("portfolio").getAsString(), accounts, obj.get("currency").getAsString(),
-                            history, statements);
-            require(Objects.equals(plan.statements().getLast(), DerivativeLedger.read(client)));
-            return plan;
+            validate(plans);
+            for (var plan : plans)
+            {
+                var previous = plan.statements().getLast();
+                var current = DerivativeLedger.read(client, plan.portfolio());
+                require(Objects.equals(forPortfolio(previous, plan.portfolio()), current));
+            }
+            return List.copyOf(plans);
         }
         catch (RuntimeException e)
         {
             throw new IllegalArgumentException("Invalid reserve history", e);
         }
+    }
+
+    private static Snapshot forPortfolio(Snapshot data, String portfolio)
+    {
+        return new Snapshot(data.asOf(), data.positions().stream().filter(p -> p.portfolio().equals(portfolio)).toList());
+    }
+
+    private static List<String> accounts(JsonObject obj)
+    {
+        var result = new ArrayList<String>();
+        for (var id : obj.getAsJsonArray("accounts"))
+            result.add(id.getAsString());
+        return result;
+    }
+
+    private static Plan decode(JsonObject obj, boolean modern)
+    {
+        var history = new ArrayList<Entry>();
+        for (var item : obj.getAsJsonArray("history"))
+        {
+            var e = item.getAsJsonObject();
+            history.add(new Entry(e.get("uuid").getAsString(), LocalDate.parse(e.get("date").getAsString()),
+                            LocalDate.parse(e.get("asOf").getAsString()), e.get("note").getAsString(),
+                            amount(e, "change"), amount(e, "balance"), amount(e, "nominal"), amount(e, "cash")));
+        }
+
+        var statements = new ArrayList<Snapshot>();
+        for (var item : obj.getAsJsonArray("statements"))
+            statements.add(DerivativeLedger.decode(item.toString()));
+
+        var portfolio = obj.get("portfolio").getAsString();
+        if (!modern)
+            return new Plan(portfolio, accounts(obj), obj.get("currency").getAsString(), history, statements);
+
+        var assignments = new ArrayList<Assignment>();
+        for (var item : obj.getAsJsonArray("assignments"))
+        {
+            var a = item.getAsJsonObject();
+            assignments.add(new Assignment(LocalDate.parse(a.get("effective").getAsString()), accounts(a),
+                            a.get("currency").getAsString()));
+        }
+        return new Plan(portfolio, history, statements, assignments);
+    }
+
+    private static void validate(List<Plan> plans)
+    {
+        require(!plans.isEmpty());
+        var ids = new HashSet<String>();
+        var dates = new TreeSet<LocalDate>();
+        for (var plan : plans)
+        {
+            require(ids.add(plan.portfolio()));
+            plan.assignments().forEach(a -> dates.add(a.effective()));
+        }
+
+        // A cash account can move between portfolios, but must never fund both on the same day.
+        for (var day : dates)
+        {
+            var used = new HashSet<String>();
+            for (var plan : plans)
+                for (var account : plan.accountsAt(day))
+                    require(used.add(account));
+        }
+    }
+
+    /** Preview the same assignment that configure will validate and persist. */
+    public static Plan preview(Client client, String portfolio, List<String> accounts, String currency,
+                    LocalDate effective)
+    {
+        var current = plans(client);
+        return revised(client, current, portfolio, accounts, currency, effective);
+    }
+
+    public static Plan configure(Client client, String portfolio, List<String> accounts, String currency,
+                    LocalDate effective)
+    {
+        var current = new ArrayList<>(plans(client));
+        var plan = revised(client, current, portfolio, accounts, currency, effective);
+        if (!current.contains(plan))
+        {
+            replace(current, plan);
+            store(client, current);
+        }
+        return plan;
+    }
+
+    private static void replace(List<Plan> plans, Plan next)
+    {
+        for (int i = 0; i < plans.size(); i++)
+        {
+            if (plans.get(i).portfolio().equals(next.portfolio()))
+            {
+                plans.set(i, next);
+                return;
+            }
+        }
+        plans.add(next);
+    }
+
+    private static Plan revised(Client client, List<Plan> plans, String portfolio, List<String> accounts,
+                    String currency, LocalDate effective)
+    {
+        var assignment = new Assignment(effective, accounts, currency);
+        require(client.getPortfolios().stream().filter(p -> p.getUUID().equals(portfolio)).count() == 1);
+        require(client.getAccounts().stream().filter(a -> accounts.contains(a.getUUID())).count() == accounts.size());
+        require(client.getAccounts().stream().flatMap(a -> a.getTransactions().stream()).noneMatch(t -> t.getType().isReserve()));
+        var existing = plans.stream().filter(p -> p.portfolio().equals(portfolio)).findFirst().orElse(null);
+        Plan result;
+        if (existing == null)
+        {
+            var statement = DerivativeLedger.read(client, portfolio);
+            require(statement != null);
+            result = new Plan(portfolio, List.of(), List.of(statement), List.of(assignment));
+        }
+        else
+        {
+            if (existing.currency().equals(currency) && new HashSet<>(existing.accounts()).containsAll(accounts)
+                            && existing.accounts().size() == accounts.size())
+                return existing;
+
+            var revisions = new ArrayList<>(existing.assignments());
+            var latest = revisions.getLast().effective();
+            require(effective.isAfter(existing.cutoff()) && !effective.isBefore(latest));
+            require(!effective.isBefore(existing.statements().getLast().asOf()));
+            var today = LocalDate.now();
+            require(client.getAccounts().stream().filter(a -> existing.accounts().contains(a.getUUID()))
+                            .flatMap(a -> a.getTransactions().stream()).map(t -> t.getDateTime().toLocalDate())
+                            .noneMatch(day -> day.isAfter(effective) && !day.isAfter(today)));
+            if (effective.equals(latest))
+                revisions.removeLast();
+            revisions.add(assignment);
+            result = new Plan(portfolio, existing.history(), existing.statements(), revisions);
+        }
+        var updated = new ArrayList<>(plans);
+        replace(updated, result);
+        validate(updated);
+        return result;
     }
 
     private static long amount(JsonObject entry, String key)
@@ -154,37 +366,93 @@ public final class ReserveLedger
             require((tx.getType().isDebit() ? tx.getAmount() : -tx.getAmount()) == e.change());
         }
 
-        var json = encode(plan);
+        require(plan.assignments().size() == 1 && !plan.history().isEmpty());
+        var json = legacy(plan);
         client.removeAccount(internal);
         client.setProperty(PROPERTY, json);
     }
 
     /* package */ static void recordStatement(Client client, Snapshot data)
     {
-        var plan = read(client);
-        if (plan == null)
-            return;
-
-        var statements = new ArrayList<>(plan.statements());
-        var latest = statements.getLast().asOf();
-        require(!data.asOf().isBefore(latest));
-        // The signed-off opening balance cannot be changed by a backdated position correction.
-        require(data.asOf().isAfter(plan.cutoff()));
-        if (data.asOf().equals(latest))
-            statements.removeLast();
-        statements.add(data);
-        client.setProperty(PROPERTY, encode(new Plan(plan.portfolio(), plan.accounts(), plan.currency(), plan.history(),
-                        statements)));
+        recordStatement(client, data, null);
     }
 
-    private static String encode(Plan plan)
+    /* package */ static void recordStatement(Client client, Snapshot data, String portfolio)
+    {
+        var current = plans(client);
+        if (current.isEmpty())
+            return;
+
+        var updated = new ArrayList<Plan>();
+        boolean modern = portfolio != null || requiresVersion74(client);
+        for (var plan : current)
+        {
+            if (portfolio != null && !plan.portfolio().equals(portfolio))
+            {
+                updated.add(plan);
+                continue;
+            }
+
+            var statements = new ArrayList<>(plan.statements());
+            var latest = statements.getLast().asOf();
+            require(!data.asOf().isBefore(latest));
+            // The signed-off opening balance cannot be changed by a backdated position correction.
+            require(data.asOf().isAfter(plan.cutoff()));
+            if (data.asOf().equals(latest))
+                statements.removeLast();
+            statements.add(modern ? forPortfolio(data, plan.portfolio()) : data);
+            updated.add(new Plan(plan.portfolio(), plan.history(), statements, plan.assignments()));
+        }
+        if (modern)
+            store(client, updated);
+        else
+            client.setProperty(PROPERTY, legacy(updated.getFirst()));
+    }
+
+    private static void store(Client client, List<Plan> plans)
+    {
+        var root = new JsonObject();
+        var list = new JsonArray();
+        plans.forEach(p -> list.add(encode(p, true)));
+        root.add("plans", list);
+        var json = root.toString();
+        require(json.length() <= MAX_LENGTH);
+        client.setProperty(CONFIGURED, json);
+        client.removeProperty(PROPERTY);
+    }
+
+    private static String legacy(Plan plan)
+    {
+        var json = encode(plan, false).toString();
+        require(json.length() <= MAX_LENGTH);
+        return json;
+    }
+
+    private static JsonObject assignment(Assignment setting)
     {
         var obj = new JsonObject();
-        obj.addProperty("portfolio", plan.portfolio());
-        obj.addProperty("currency", plan.currency());
+        obj.addProperty("currency", setting.currency());
         var accounts = new JsonArray();
-        plan.accounts().forEach(accounts::add);
+        setting.accounts().forEach(accounts::add);
         obj.add("accounts", accounts);
+        return obj;
+    }
+
+    private static JsonObject encode(Plan plan, boolean modern)
+    {
+        var obj = modern ? new JsonObject() : assignment(plan.assignments().getFirst());
+        obj.addProperty("portfolio", plan.portfolio());
+        if (modern)
+        {
+            var settings = new JsonArray();
+            for (var a : plan.assignments())
+            {
+                var item = assignment(a);
+                item.addProperty("effective", a.effective().toString());
+                settings.add(item);
+            }
+            obj.add("assignments", settings);
+        }
         var history = new JsonArray();
         for (var entry : plan.history())
         {
@@ -204,9 +472,7 @@ public final class ReserveLedger
         for (var data : plan.statements())
             statements.add(JsonParser.parseString(DerivativeLedger.export(data)));
         obj.add("statements", statements);
-        var json = obj.toString();
-        require(json.length() <= MAX_LENGTH);
-        return json;
+        return obj;
     }
 
     private static boolean validId(String id)

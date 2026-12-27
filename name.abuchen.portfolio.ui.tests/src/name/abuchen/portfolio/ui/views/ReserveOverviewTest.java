@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.views;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -70,6 +71,36 @@ public class ReserveOverviewTest
         assertTrue(ReserveOverview.applies(plan, portfolio.getUUID()));
         assertFalse(ReserveOverview.applies(plan, UUID.randomUUID().toString()));
         assertFalse(ReserveOverview.applies(null, null));
+    }
+
+    @Test
+    public void onlyAnUnambiguousEffectivePlanIsShown()
+    {
+        var other = new Portfolio("Other");
+        var account = new Account("Second");
+        client.addAccount(account);
+        other.setReferenceAccount(account);
+        client.addPortfolio(other);
+        var next = DATE.plusDays(2);
+        var configured = ReserveLedger.configure(client, other.getUUID(), List.of(account.getUUID()), "EUR", next);
+        var plans = ReserveLedger.plans(client);
+        assertEquals(plan, ReserveOverview.selectPlan(List.of(plan), null, DATE));
+        assertNull(ReserveOverview.selectPlan(plans, null, next));
+        assertNull(ReserveOverview.selectPlan(plans, other.getUUID(), DATE));
+        assertNull(ReserveOverview.selectPlan(plans, portfolio.getUUID(), DATE.minusDays(1)));
+        assertEquals(configured, ReserveOverview.selectPlan(plans, other.getUUID(), next));
+        assertEquals(plan, ReserveOverview.selectPlan(plans, portfolio.getUUID(), next));
+    }
+
+    @Test
+    public void eachDisplayedRowUsesItsOwnReportingCurrency()
+    {
+        var next = DATE.plusDays(2);
+        var revised = ReserveLedger.configure(client, portfolio.getUUID(), plan.accounts(), "USD", next);
+        var opening = ReserveOverview.imported(revised).getFirst();
+        var later = new Row(next, DATE, "", 0, 330_00, 1100_00, 770_00, false);
+        assertEquals(Money.of("EUR", 300_00), ReserveOverview.money(revised, opening, opening.balance()));
+        assertEquals(Money.of("USD", 330_00), ReserveOverview.money(revised, later, later.balance()));
     }
 
     @Test
