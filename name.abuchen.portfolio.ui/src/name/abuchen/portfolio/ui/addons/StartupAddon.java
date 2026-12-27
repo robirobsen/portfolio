@@ -17,6 +17,7 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.IJobManager;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.e4.core.services.events.IEventBroker;
+import org.eclipse.e4.ui.model.application.MApplication;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.resource.ImageRegistry;
 import org.eclipse.jface.resource.JFaceResources;
@@ -167,6 +168,13 @@ public class StartupAddon
                 PortfolioPlugin.log(e);
             }
         }
+    }
+
+    @PostConstruct
+    public void setWindowTitle(MApplication application)
+    {
+        // Restored windows can still carry the original application's title.
+        application.getChildren().forEach(window -> window.setLabel(Messages.AboutForkTitle));
     }
 
     @PostConstruct

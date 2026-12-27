@@ -44,6 +44,7 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 import org.osgi.framework.Bundle;
 
+import name.abuchen.portfolio.rest.RestApiConstants;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
@@ -104,7 +105,9 @@ public class AboutDialog extends Dialog
                         System.getProperty("osgi.os"), //$NON-NLS-1$
                         System.getProperty("osgi.arch"), //$NON-NLS-1$
                         System.getProperty("java.vm.version"), //$NON-NLS-1$
-                        System.getProperty("java.vm.vendor")); //$NON-NLS-1$
+                        System.getProperty("java.vm.vendor"), //$NON-NLS-1$
+                        Messages.AboutForkTitle, //
+                        MessageFormat.format(Messages.AboutForkFeatures, RestApiConstants.API_VERSION));
 
         var area = new Composite(parent, SWT.NONE);
 

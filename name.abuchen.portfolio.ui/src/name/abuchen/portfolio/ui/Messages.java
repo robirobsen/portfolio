@@ -5,6 +5,8 @@ import org.eclipse.osgi.util.NLS;
 public class Messages extends NLS
 {
     private static final String BUNDLE_NAME = "name.abuchen.portfolio.ui.messages"; //$NON-NLS-1$
+    public static String AboutForkFeatures;
+    public static String AboutForkTitle;
     public static String AboutText;
     public static String AboutTextDeveloped;
     public static String AccountFilterRetiredAccounts;
