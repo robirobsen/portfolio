@@ -57,6 +57,9 @@ public class IBOptionDialogTest
                         <FlexQueryResponse><FlexStatements><FlexStatement accountId="TEST" toDate="20251201">
                         <OpenPositions/></FlexStatement></FlexStatements></FlexQueryResponse>
                         """.getBytes(StandardCharsets.UTF_8);
+        private String loadedQuery;
+        private String savedQuery;
+        private String savedValue;
         private boolean downloaded;
         private boolean saved;
         private boolean denied;
@@ -66,6 +69,7 @@ public class IBOptionDialogTest
         {
             if (denied)
                 throw new IOException();
+            loadedQuery = query;
             return "stored";
         }
 
@@ -82,7 +86,8 @@ public class IBOptionDialogTest
             if (denied)
                 throw new IOException();
             assertTrue(downloaded);
-            assertEquals("manual", value);
+            savedValue = value;
+            savedQuery = query;
             saved = true;
         }
     }
@@ -98,6 +103,7 @@ public class IBOptionDialogTest
         assertFalse(access.saved);
         assertFalse(access.fetch(id, "12345", "manual", true, () -> false).saveFailed());
         assertTrue(access.saved);
+        assertEquals("manual", access.savedValue);
     }
 
     @Test
@@ -111,6 +117,29 @@ public class IBOptionDialogTest
         access.report = new byte[0];
         assertThrows(IllegalArgumentException.class, () -> access.fetch(id, "12345", "manual", true, () -> false));
         assertFalse(access.saved);
+    }
+
+    @Test
+    public void useExistingSecretOnlyForSelectedSourceAndRememberAfterCompleteActivityReport() throws Exception
+    {
+        var access = new FakeAccess();
+        String id = UUID.randomUUID().toString();
+        assertThrows(IllegalArgumentException.class,
+                        () -> access.fetch(id, "23", null, true, () -> false, true, "12"));
+        assertFalse(access.saved);
+        access.report = """
+                        <FlexQueryResponse><FlexStatements>
+                        <FlexStatement accountId="TEST" fromDate="20251201" toDate="20251201">
+                        <Trades/><CashTransactions/><OpenPositions/>
+                        <CashReport><CashReportCurrency currency="USD" endingCash="0"/></CashReport>
+                        </FlexStatement></FlexStatements></FlexQueryResponse>
+                        """.getBytes(StandardCharsets.UTF_8);
+        assertSame(access.report, access.fetch(id, "23", null, false, () -> false, true, "12").bytes());
+        assertFalse(access.saved);
+        assertSame(access.report, access.fetch(id, "23", null, true, () -> false, true, "12").bytes());
+        assertEquals("12", access.loadedQuery);
+        assertEquals("23", access.savedQuery);
+        assertEquals("stored", access.savedValue);
     }
 
     @Test

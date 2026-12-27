@@ -16,7 +16,8 @@ Dieser experimentelle Fork erweitert die Desktop-App von [Portfolio Performance]
 | Scalable Capital | Über **Online** oder das Symbol im Ansichtskopf [Bestände und Geldsaldo abgleichen](#scalable-capital) und ausgewählte neue Buchungen übernehmen. | [Vorschlag #6566](https://github.com/portfolio-performance/portfolio/pull/6566) |
 | Abgleich vorbereiten | Markierte Buchungen oder Scalable-Abweichungen in einer lokalen Vorschau für ChatGPT oder Claude zusammenstellen. | Nur im Fork |
 | DivvyDiary | Das Symbol öffnet die Einrichtung, falls im aktiven Profil der Schlüssel fehlt. Bei eingerichtetem Zugang öffnet sich die bisherige Depotwahl. | Nur im Fork |
-| IBKR-Import | Über **IBKR…** den vollständigen Short-Optionsbestand eines Depots per Flex Web Service, Flex-XML oder Activity-CSV prüfen und übernehmen. | Nur im Fork |
+| IBKR synchronisieren | Activity-Flex-Bericht mit Konten, Buchungen und Beständen abgleichen. Nach bestätigter Zuordnung ist die automatische Übernahme beim Abruf möglich. | Nur im Fork |
+| IBKR-Positionsimport | Über **IBKR… · Offene Positionen** den vollständigen Short-Optionsbestand eines Depots per Flex Web Service, Flex-XML oder Activity-CSV prüfen und übernehmen. | Nur im Fork |
 | Fälligkeiten | Pro Depot und Verfallstag Kontrakte, Put-Verpflichtung, zusätzlichen und kumulierten Bedarf prüfen. | Nur im Fork |
 | Rückstellungen einrichten | Je Depot Geldkonten, Zielwährung und Gültigkeitsdatum festlegen. | Nur im Fork |
 
@@ -55,11 +56,22 @@ Bei offenen Short-Puts entspricht der Bedarf der positiven Differenz zwischen de
 
 Im Reiter **Fälligkeiten** wird der verfügbare Saldo je Depot einmal auf die Short-Puts in zeitlicher Reihenfolge verteilt. Der Mehrbedarf einer Zeile ist die zusätzliche Finanzierung für diesen Termin. Die letzte kumulierte Summe entspricht bei vollständigen Daten dem Rückstellungsbedarf. Beträge in unterschiedlichen Währungen und kumulierte Zeilen dürfen nicht addiert werden.
 
+## IBKR synchronisieren
+
+Unter **Berichte → Performance → Derivate → IBKR synchronisieren** das Zieldepot und den **IBKR Flex Web Service** oder eine lokale Activity-Flex-XML wählen. Bei eingerichteter Rückstellung gelten deren zugeordnete Geldkonten, jeweils genau eines pro Währung. Sonst dient das Referenzkonto des Depots als Ziel. Das Programm legt keine fehlenden Wertpapiere oder Konten an.
+
+1. In der [Activity Flex Query](https://www.ibkrguides.com/clientportal/performanceandstatements/activityflex.htm) ein Konto und XML wählen. Benötigt werden **Trades** auf Ausführungsebene, **Cash Transactions** im Detail, **Cash Report** mit dem Endsaldo je Währung sowie **Open Positions** als vollständige Zusammenfassung ohne Symbolfilter. Alle Detailfelder einschließlich Kennungen, Kosten, Multiplikator und ISIN einbeziehen. Option Exercises, Assignments and Expirations, Überträge und Kapitalmaßnahmen als zusätzliche Kontrollabschnitte auswählen. Als Datumsformat dient `yyyyMMdd`, als Zeitformat `HHmmss`. Für aufeinanderfolgende Abrufe einen überlappenden Berichtszeitraum wählen.
+2. Die eigene Abfrage-ID eingeben. Auf dem Mac kann der Nutzer für das gewählte Depot den gespeicherten Token der Positionsabfrage ausdrücklich auch für diese Abfrage freigeben. Die gesonderte Speicheroption sichert ihn erst nach Prüfung des vollständigen Berichts. Die Abfrage-ID bleibt lokal in den Einstellungen der geöffneten Datei.
+3. **Vorschau** zeigt Buchungen, Salden je Währung, Bestände nach ISIN und die offenen Short-Optionen. Die erste Bestätigung ordnet die Berichtsquelle dem Depot und seinen Konten zu. Übernommen werden die als neu erkannten Buchungen und der Positionsstand zusammen. Bereits vorhandene sowie unklare Vorgänge bleiben unberührt. Bei abweichenden Kontosalden oder Stückzahlen ist die Übernahme gesperrt.
+4. **Eindeutige Buchungen automatisch übernehmen** gilt für den gestarteten Abruf. Bei unklaren Vorgängen, weggefallenen Kontrakten oder geändertem Multiplikator öffnet sich die Vorschau. Alte Stände, Lücken seit der letzten Synchronisierung und fremde Quellen sind gesperrt. Die Datei anschließend wie gewohnt in PP speichern. Es gibt keinen Zeitplan und keinen Auftrag an den Broker.
+
+Bei Short-Optionen erfasst die RM Edition erhaltene oder gezahlte Prämien und Provisionen separat. Ein Verfall erzeugt keine neue Prämie. Aktiengeschäfte enthalten bereits die zugeordneten Kosten. Unklare Stornos, Kapitalmaßnahmen und Überträge sind einzeln zu prüfen. Rückstellungen berechnet die RM Edition aus dem gemeldeten Bestand und den zugeordneten Konten. Ein einzelner Bericht liefert nur den Endbestand seines Zeitraums.
+
 ## Derivatebestand importieren
 
 ### IBKR für ein Depot
 
-1. **Berichte → Performance → Derivate → IBKR…** öffnen und das Zieldepot prüfen. Ein Bericht darf nur ein Konto enthalten. Filter, die offene Optionen ausblenden, vor dem Export entfernen.
+1. **Berichte → Performance → Derivate → IBKR… · Offene Positionen** öffnen und das Zieldepot prüfen. Ein Bericht darf nur ein Konto enthalten. Filter, die offene Optionen ausblenden, vor dem Export entfernen.
 2. Einen vollständigen **Activity-CSV** im unterstützten deutschen oder englischen Berichtsformat oder eine **Flex-XML** auswählen. Für einen direkten Abruf den **IBKR Flex Web Service** auswählen und Abfrage-ID und Flex Token eingeben. Die App fordert den Bericht erst nach Bestätigung an. Standardmäßig gilt der Token für diesen Abruf. [Anleitung von IBKR](https://www.interactivebrokers.com/docs/web-api/flex-web-service/using-flex-web-service/generate-the-report)
 3. Für Flex eine Activity-Abfrage in XML mit **Open Positions** und Detailstufe **SUMMARY** verwenden. Der Bericht muss Konto und Stichtag sowie Anlageklasse, Basiswert, Währung, Verfall, Put/Call, Strike, Multiplikator und Positionsmenge enthalten. Der Schlusskurs ist optional. Ein Bericht ohne Positionsabschnitt genügt nicht. Für die Bestätigung eines leeren Bestands eine ausdrückliche vollständige Meldung verwenden.
 4. Neue, geänderte und fehlende Positionen in der Vorschau vergleichen. Erst nach Bestätigung wird der Stand des gewählten Depots ersetzt. Andere Depots behalten ihre Stichtage. Ein fehlender Kontrakt kann zurückgekauft, verfallen oder zugeteilt worden sein. Den Grund anhand der Abrechnung prüfen. Der Import erzeugt keine Prämien, Käufe oder Verkäufe.

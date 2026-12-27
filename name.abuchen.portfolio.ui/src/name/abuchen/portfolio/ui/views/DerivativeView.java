@@ -32,6 +32,7 @@ import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
+import name.abuchen.portfolio.datatransfer.ibflex.IBActivitySync;
 import name.abuchen.portfolio.datatransfer.ibflex.IBOptionPositions;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.DerivativeLedger;
@@ -69,7 +70,7 @@ public final class DerivativeView extends AbstractFinanceView
         GridLayoutFactory.fillDefaults().applyTo(body);
 
         var header = new Composite(body, SWT.NONE);
-        GridLayoutFactory.swtDefaults().numColumns(5).applyTo(header);
+        GridLayoutFactory.swtDefaults().numColumns(6).applyTo(header);
         GridDataFactory.fillDefaults().grab(true, false).applyTo(header);
 
         new Label(header, SWT.NONE).setText(Messages.ColumnPortfolio);
@@ -81,8 +82,12 @@ public final class DerivativeView extends AbstractFinanceView
             refreshTable();
         });
 
+        var sync = new Button(header, SWT.PUSH);
+        sync.setText(Messages.IBSyncTitle);
+        sync.addListener(SWT.Selection, e -> synchronizeIB());
+
         var ibkr = new Button(header, SWT.PUSH);
-        ibkr.setText(Messages.DerivativeIBImport);
+        ibkr.setText(Messages.DerivativeIBImport + " · " + Messages.DerivativePositions); //$NON-NLS-1$
         ibkr.addListener(SWT.Selection, e -> importOptions());
 
         var button = new Button(header, SWT.PUSH);
@@ -102,7 +107,7 @@ public final class DerivativeView extends AbstractFinanceView
         });
 
         status = new Label(header, SWT.WRAP);
-        GridDataFactory.fillDefaults().span(5, 1).grab(true, false).hint(350, SWT.DEFAULT).applyTo(status);
+        GridDataFactory.fillDefaults().span(6, 1).grab(true, false).hint(350, SWT.DEFAULT).applyTo(status);
         reserves = new ReserveOverview(body);
         var tabs = new CTabFolder(body, SWT.BORDER);
         GridDataFactory.fillDefaults().grab(true, true).applyTo(tabs);
@@ -189,14 +194,70 @@ public final class DerivativeView extends AbstractFinanceView
         maturities.refresh(getClient(), factory, portfolios, selected, snapshot);
     }
 
-    private void importOptions()
+    private void synchronizeIB()
     {
-        var dialog = new IBOptionDialog(getActiveShell(), portfolios, selected);
+        var active = new LinkedHashMap<>(portfolios);
+        var client = getClient();
+        client.getPortfolios().stream().filter(Portfolio::isRetired).forEach(p -> active.remove(p.getUUID()));
+        String initial = active.containsKey(selected) ? selected : null;
+        if (initial == null)
+        {
+            var known = active.keySet().stream().filter(id -> !IBOptionDialog.configuredQuery(id).isEmpty()).toList();
+            if (known.size() == 1)
+                initial = known.getFirst();
+        }
+        var shell = portfolio.getShell();
+        var dialog = new IBOptionDialog(shell, active, initial, getPreferenceStore());
         if (dialog.open() != Window.OK)
             return;
         try
         {
-            var bytes = dialog.read(getActiveShell());
+            byte[] data = dialog.read(shell);
+            if (data == null || client != getClient())
+                return;
+            var id = dialog.portfolio();
+            var target = client.getPortfolios().stream().filter(p -> id.equals(p.getUUID())).findFirst()
+                            .orElseThrow(IllegalArgumentException::new);
+            var batch = IBActivitySync.prepare(client, target, data);
+            boolean direct = dialog.automatic() && batch.canRunAutomatically();
+            if (!direct)
+            {
+                if (new IBActivityPreview(shell, batch, id, portfolios, DerivativeLedger.dates(client))
+                                .open() != Window.OK)
+                    return;
+                if (batch.positions().positions().isEmpty() && batch.prior() != null
+                                && !batch.prior().positions().isEmpty() && !MessageDialog.openConfirm(shell,
+                                                Messages.IBSyncTitle, Messages.DerivativeIBEmpty))
+                    return;
+            }
+            if (client != getClient())
+                throw new IllegalArgumentException();
+            int applied = batch.apply(direct, factory);
+            selected = id;
+            markDirty();
+            notifyModelUpdated();
+            MessageDialog.openInformation(shell, Messages.IBSyncTitle, MessageFormat.format(
+                            Messages.IBSyncDone, applied, Values.Date.format(batch.report().to())));
+        }
+        catch (InterruptedException cancelled)
+        {
+            // The download was cancelled.
+        }
+        catch (IOException | InvocationTargetException | IllegalArgumentException | ArithmeticException e)
+        {
+            MessageDialog.openError(shell, Messages.IBSyncTitle, Messages.IBSyncError);
+        }
+    }
+
+    private void importOptions()
+    {
+        var shell = portfolio.getShell();
+        var dialog = new IBOptionDialog(shell, portfolios, selected);
+        if (dialog.open() != Window.OK)
+            return;
+        try
+        {
+            var bytes = dialog.read(shell);
             var target = dialog.portfolio();
             if (bytes == null || !importPortfolio(getClient(), target, bytes, (previous, next) -> confirmImport(
                             previous, next, target)))
@@ -211,7 +272,7 @@ public final class DerivativeView extends AbstractFinanceView
         }
         catch (IOException | InvocationTargetException | IllegalArgumentException e)
         {
-            MessageDialog.openError(getActiveShell(), Messages.DerivativeIBImport, Messages.DerivativeIBError);
+            MessageDialog.openError(shell, Messages.DerivativeIBImport, Messages.DerivativeIBError);
         }
     }
 
@@ -234,7 +295,7 @@ public final class DerivativeView extends AbstractFinanceView
 
     private void importStatement()
     {
-        var dialog = new FileDialog(getActiveShell(), SWT.OPEN);
+        var dialog = new FileDialog(portfolio.getShell(), SWT.OPEN);
         dialog.setText(Messages.DerivativeImport);
         dialog.setFilterNames(new String[] { Messages.CSVConfigCSVImportLabelFileJSON });
         dialog.setFilterExtensions(new String[] { "*.json" }); //$NON-NLS-1$
@@ -252,7 +313,7 @@ public final class DerivativeView extends AbstractFinanceView
         }
         catch (IOException | IllegalArgumentException ex)
         {
-            MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle, Messages.DerivativeError);
+            MessageDialog.openError(portfolio.getShell(), Messages.DerivativeTitle, Messages.DerivativeError);
         }
     }
 
@@ -264,20 +325,20 @@ public final class DerivativeView extends AbstractFinanceView
                         .max(LocalDate::compareTo);
         if (cutoff.isPresent() && !data.asOf().isAfter(cutoff.get()) && !data.equals(previous))
         {
-            MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle,
+            MessageDialog.openError(portfolio.getShell(), Messages.DerivativeTitle,
                             Messages.DerivativeReserveEffective + " " + Values.Date.format(cutoff.get().plusDays(1))); //$NON-NLS-1$
             return false;
         }
         if (dates.entrySet().stream().anyMatch(e -> (target == null || target.equals(e.getKey()))
                         && e.getValue().isAfter(data.asOf())))
         {
-            MessageDialog.openError(getActiveShell(), Messages.DerivativeTitle, Messages.DerivativeOlder);
+            MessageDialog.openError(portfolio.getShell(), Messages.DerivativeTitle, Messages.DerivativeOlder);
             return false;
         }
-        if (new Preview(getActiveShell(), previous, data, portfolios, dates, target).open() != Window.OK)
+        if (new Preview(portfolio.getShell(), previous, data, portfolios, dates, target).open() != Window.OK)
             return false;
 
-        return !data.positions().isEmpty() || MessageDialog.openConfirm(getActiveShell(), Messages.DerivativeTitle,
+        return !data.positions().isEmpty() || MessageDialog.openConfirm(portfolio.getShell(), Messages.DerivativeTitle,
                         (target == null ? Messages.DerivativeAll : portfolios.get(target)) + "\n" //$NON-NLS-1$
                                         + Messages.DerivativeIBEmpty);
     }

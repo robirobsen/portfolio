@@ -15,6 +15,7 @@ import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.dialogs.ProgressMonitorDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
+import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
@@ -25,6 +26,7 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
+import name.abuchen.portfolio.datatransfer.ibflex.IBActivity;
 import name.abuchen.portfolio.datatransfer.ibflex.IBFlexDownload;
 import name.abuchen.portfolio.datatransfer.ibflex.IBOptionPositions;
 import name.abuchen.portfolio.ui.Messages;
@@ -33,6 +35,11 @@ import name.abuchen.portfolio.ui.Messages;
 final class IBOptionDialog extends Dialog
 {
     private final Map<String, String> portfolios;
+    private final IPreferenceStore activitySettings;
+    private Button automatic;
+    private boolean automaticSelected;
+    private Button reuse;
+    private String reuseQuery;
     private String selected;
     private Text token;
     private Text query;
@@ -45,9 +52,34 @@ final class IBOptionDialog extends Dialog
 
     IBOptionDialog(Shell parent, Map<String, String> portfolios, String selected)
     {
+        this(parent, portfolios, selected, null);
+    }
+
+    IBOptionDialog(Shell parent, Map<String, String> portfolios, String selected, IPreferenceStore activitySettings)
+    {
         super(parent);
+        this.activitySettings = activitySettings;
         this.portfolios = portfolios;
         this.selected = selected;
+    }
+
+    boolean automatic()
+    {
+        return automaticSelected;
+    }
+
+    @SuppressWarnings("nls")
+    private String defaultQuery()
+    {
+        if (activitySettings == null)
+            return configuredQuery(selected);
+        if (selected == null)
+            return "";
+        String key = "portfolio.ibkr.activity." + selected;
+        String id = activitySettings.getString(key);
+        if (id.isEmpty())
+            id = System.getProperty(key, "");
+        return id.matches("[0-9]{1,30}") ? id : "";
     }
 
     String portfolio()
@@ -59,7 +91,7 @@ final class IBOptionDialog extends Dialog
     protected void configureShell(Shell shell)
     {
         super.configureShell(shell);
-        shell.setText(Messages.DerivativeIBImport);
+        shell.setText(activitySettings == null ? Messages.DerivativeIBImport : Messages.IBSyncTitle);
     }
 
     @Override
@@ -68,7 +100,7 @@ final class IBOptionDialog extends Dialog
         var body = (Composite) super.createDialogArea(parent);
         GridLayoutFactory.swtDefaults().numColumns(2).margins(14, 14).applyTo(body);
         var notice = new Label(body, SWT.WRAP);
-        notice.setText(Messages.DerivativeIBReplace);
+        notice.setText(activitySettings == null ? Messages.DerivativeIBReplace : Messages.IBSyncHint);
         GridDataFactory.fillDefaults().span(2, 1).hint(445, SWT.DEFAULT).applyTo(notice);
 
         new Label(body, SWT.NONE).setText(Messages.ColumnPortfolio);
@@ -80,7 +112,7 @@ final class IBOptionDialog extends Dialog
             target.select(ids.indexOf(selected));
         target.addListener(SWT.Selection, e -> {
             selected = ids.get(target.getSelectionIndex());
-            String configured = configuredQuery(selected);
+            String configured = defaultQuery();
             if (configured.equals(query.getText()))
                 resetCredentials();
             else
@@ -88,32 +120,52 @@ final class IBOptionDialog extends Dialog
         });
 
         var file = new Button(body, SWT.RADIO);
-        file.setText(Messages.LabelPickFile + " (" + Messages.DerivativeIBSource + ")"); //$NON-NLS-1$ //$NON-NLS-2$
-        file.setSelection(true);
+        file.setText(Messages.LabelPickFile + (activitySettings == null ? " (" + Messages.DerivativeIBSource + ")" //$NON-NLS-1$ //$NON-NLS-2$
+                        : " (Flex XML)")); //$NON-NLS-1$
+        file.setSelection(activitySettings == null);
         GridDataFactory.fillDefaults().span(2, 1).applyTo(file);
         web = new Button(body, SWT.RADIO);
         web.setText(Messages.DerivativeIBService);
+        web.setSelection(activitySettings != null);
         GridDataFactory.fillDefaults().span(2, 1).applyTo(web);
 
         new Label(body, SWT.NONE).setText(Messages.DerivativeIBQuery);
         query = new Text(body, SWT.BORDER);
-        query.setText(configuredQuery(selected));
+        query.setText(defaultQuery());
         new Label(body, SWT.NONE).setText(Messages.DerivativeIBToken);
         token = new Text(body, SWT.BORDER | SWT.PASSWORD);
         for (var field : List.of(query, token))
         {
             GridDataFactory.fillDefaults().grab(true, false).applyTo(field);
-            field.setEnabled(false);
+            field.setEnabled(web.getSelection());
         }
         if (IBFlexKeychain.supported())
         {
             useKeychain = option(body, Messages.IBFlexKeychainUse);
+            if (activitySettings != null)
+            {
+                reuse = option(body, Messages.IBSyncLink);
+                reuse.addListener(SWT.Selection, e -> {
+                    token.setText(""); //$NON-NLS-1$
+                    validate();
+                });
+            }
             saveKeychain = option(body, Messages.IBFlexKeychainSave);
+            useKeychain.setVisible(web.getSelection());
+            saveKeychain.setVisible(web.getSelection());
             useKeychain.addListener(SWT.Selection, e -> {
                 saveKeychain.setSelection(false);
                 token.setText(""); //$NON-NLS-1$
                 validate();
             });
+        }
+        if (activitySettings != null)
+        {
+            automatic = option(body, Messages.IBSyncAuto);
+            automatic.setVisible(true);
+            var hint = new Label(body, SWT.WRAP);
+            hint.setText(Messages.IBSyncAutoHint);
+            GridDataFactory.fillDefaults().span(2, 1).hint(445, SWT.DEFAULT).applyTo(hint);
         }
         token.addListener(SWT.Modify, e -> validate());
         query.addListener(SWT.Modify, e -> resetCredentials());
@@ -133,7 +185,7 @@ final class IBOptionDialog extends Dialog
     protected void createButtonsForButtonBar(Composite parent)
     {
         super.createButtonsForButtonBar(parent);
-        validate();
+        resetCredentials();
     }
 
     @SuppressWarnings("nls")
@@ -165,6 +217,15 @@ final class IBOptionDialog extends Dialog
         {
             boolean stored = web.getSelection() && validTarget()
                             && IBFlexKeychain.contains(selected, query.getText().strip());
+            if (reuse != null)
+            {
+                String original = configuredQuery(selected);
+                boolean canReuse = !stored && web.getSelection() && validTarget() && !original.isEmpty()
+                                && !original.equals(query.getText().strip()) && IBFlexKeychain.contains(selected, original);
+                reuse.setSelection(false);
+                reuse.setVisible(canReuse);
+                reuse.setEnabled(canReuse);
+            }
             useKeychain.setEnabled(stored);
             useKeychain.setSelection(stored);
             saveKeychain.setSelection(false);
@@ -180,10 +241,11 @@ final class IBOptionDialog extends Dialog
 
     private void validate()
     {
-        token.setEnabled(web.getSelection() && !useStored());
+        boolean linked = reuse != null && reuse.getSelection();
+        token.setEnabled(web.getSelection() && !useStored() && !linked);
         if (saveKeychain != null)
             saveKeychain.setEnabled(web.getSelection() && validTarget() && !useStored());
-        boolean ready = web.getSelection() ? validTarget() && (useStored() || !token.getText().isBlank())
+        boolean ready = web.getSelection() ? validTarget() && (useStored() || linked || !token.getText().isBlank())
                         : selected != null && portfolios.containsKey(selected);
         getButton(IDialogConstants.OK_ID).setEnabled(ready);
     }
@@ -195,10 +257,12 @@ final class IBOptionDialog extends Dialog
             return;
         if (web.getSelection())
         {
-            access = useStored() ? null : token.getText().strip();
+            reuseQuery = reuse != null && reuse.getSelection() ? configuredQuery(selected) : null;
+            access = useStored() || reuseQuery != null ? null : token.getText().strip();
             remember = !useStored() && saveKeychain != null && saveKeychain.getSelection();
             queryId = query.getText().strip();
         }
+        automaticSelected = automatic != null && automatic.getSelection();
         super.okPressed();
     }
 
@@ -207,8 +271,9 @@ final class IBOptionDialog extends Dialog
         if (queryId == null)
         {
             var choose = new FileDialog(shell, SWT.OPEN);
-            choose.setText(Messages.DerivativeIBImport);
-            choose.setFilterExtensions(new String[] { "*.xml;*.csv;*.XML;*.CSV", "*" }); //$NON-NLS-1$ //$NON-NLS-2$
+            choose.setText(activitySettings == null ? Messages.DerivativeIBImport : Messages.IBSyncTitle);
+            choose.setFilterExtensions(activitySettings == null ? new String[] { "*.xml;*.csv;*.XML;*.CSV", "*" } //$NON-NLS-1$ //$NON-NLS-2$
+                            : new String[] { "*.xml;*.XML" }); //$NON-NLS-1$
             var path = choose.open();
             if (path == null)
                 return null;
@@ -228,7 +293,8 @@ final class IBOptionDialog extends Dialog
                 monitor.beginTask(Messages.DerivativeIBImport, -1);
                 try
                 {
-                    data.set(new FlexAccess().fetch(selected, queryId, access, remember, monitor::isCanceled));
+                    data.set(new FlexAccess().fetch(selected, queryId, access, remember, monitor::isCanceled,
+                                    activitySettings != null, reuseQuery));
                     if (monitor.isCanceled())
                         throw new InterruptedException();
                 }
@@ -246,6 +312,8 @@ final class IBOptionDialog extends Dialog
                 MessageDialog.openError(shell, Messages.DerivativeIBImport, Messages.IBFlexKeychainMissing);
             else if (result.saveFailed())
                 MessageDialog.openWarning(shell, Messages.DerivativeIBImport, Messages.IBFlexKeychainFailed);
+            if (activitySettings != null && result.bytes() != null)
+                activitySettings.setValue("portfolio.ibkr.activity." + selected, queryId); //$NON-NLS-1$
             return result.bytes();
         }
         finally
@@ -265,6 +333,12 @@ final class IBOptionDialog extends Dialog
         Result fetch(String portfolio, String query, String supplied, boolean remember, BooleanSupplier cancelled)
                         throws IOException, InterruptedException
         {
+            return fetch(portfolio, query, supplied, remember, cancelled, false, null);
+        }
+
+        Result fetch(String portfolio, String query, String supplied, boolean remember, BooleanSupplier cancelled,
+                        boolean activity, String authorizedSource) throws IOException, InterruptedException
+        {
             if (cancelled.getAsBoolean())
                 throw new InterruptedException();
 
@@ -273,7 +347,7 @@ final class IBOptionDialog extends Dialog
             {
                 try
                 {
-                    credential = load(portfolio, query);
+                    credential = load(portfolio, authorizedSource == null ? query : authorizedSource);
                 }
                 catch (IOException e)
                 {
@@ -287,14 +361,21 @@ final class IBOptionDialog extends Dialog
             byte[] bytes = download(credential, query, cancelled);
             if (cancelled.getAsBoolean())
                 throw new InterruptedException();
-            if (remember && supplied != null)
+            if (activity)
             {
+                if (!IBActivity.parse(bytes).hasRequiredSections())
+                    throw new IllegalArgumentException();
                 IBOptionPositions.parse(bytes, portfolio);
+            }
+            if (remember && (supplied != null || authorizedSource != null))
+            {
+                if (!activity)
+                    IBOptionPositions.parse(bytes, portfolio);
                 if (cancelled.getAsBoolean())
                     throw new InterruptedException();
                 try
                 {
-                    save(portfolio, query, supplied);
+                    save(portfolio, query, credential);
                 }
                 catch (IOException e)
                 {
