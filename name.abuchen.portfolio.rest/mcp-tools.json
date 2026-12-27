@@ -1241,12 +1241,14 @@
           },
           "type": {
             "type": "string",
-            "description": "Type sets the direction. Use transfer for cash, security-transfer for positions.",
+            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
             "enum": [
               "deposit",
               "removal",
               "interest",
               "interest-charge",
+              "option-premium",
+              "option-premium-charge",
               "dividends",
               "fees",
               "fees-refund",
@@ -1611,12 +1613,14 @@
           },
           "type": {
             "type": "string",
-            "description": "Type sets the direction. Use transfer for cash, security-transfer for positions.",
+            "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
             "enum": [
               "deposit",
               "removal",
               "interest",
               "interest-charge",
+              "option-premium",
+              "option-premium-charge",
               "dividends",
               "fees",
               "fees-refund",
@@ -1993,12 +1997,14 @@
                 },
                 "type": {
                   "type": "string",
-                  "description": "Type sets the direction. Use transfer for cash, security-transfer for positions.",
+                  "description": "Type sets the direction. option-premium credits the account and option-premium-charge debits it. Record broker fees separately. Files with premiums need the extended desktop build. Use transfer for cash, security-transfer for positions.",
                   "enum": [
                     "deposit",
                     "removal",
                     "interest",
                     "interest-charge",
+                    "option-premium",
+                    "option-premium-charge",
                     "dividends",
                     "fees",
                     "fees-refund",

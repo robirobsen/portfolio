@@ -2265,16 +2265,16 @@ components:
         does not is rejected `not-applicable`.
 
         **Cash types** (`deposit`, `removal`, `interest`, `interest-charge`,
-        `dividends`, `fees`, `fees-refund`, `taxes`, `tax-refund`) need
+        `option-premium`, `option-premium-charge`, `dividends`, `fees`, `fees-refund`, `taxes`, `tax-refund`) need
         `account`, and:
 
         - `security` is **required** for `dividends`, optional for `fees`,
           `fees-refund`, `taxes` and `tax-refund`, and rejected otherwise.
         - `shares` applies to `dividends` only.
         - `fees` applies to `dividends` only; `taxes` to `dividends` and
-          `interest`. These are the dialogs' rules, not the model's — the model
+          `interest` and `option-premium`. These are the dialogs' rules, not the model's — the model
           would accept a unit on anything.
-        - `exDate` requires an instrument and must not be after `date`.
+        - `exDate` requires a dividend and must not be after `date`.
 
         **`buy` / `sell`** need `portfolio`, `account`, `security` and `shares`,
         and may carry `fees`, `taxes` and the optional
@@ -2302,6 +2302,8 @@ components:
             - removal
             - interest
             - interest-charge
+            - option-premium
+            - option-premium-charge
             - dividends
             - fees
             - fees-refund
@@ -2426,6 +2428,8 @@ components:
             - removal
             - interest
             - interest-charge
+            - option-premium
+            - option-premium-charge
             - dividends
             - fees
             - fees-refund

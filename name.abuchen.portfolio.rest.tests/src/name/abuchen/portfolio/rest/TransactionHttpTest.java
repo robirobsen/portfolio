@@ -204,6 +204,43 @@ public class TransactionHttpTest
         }
     }
 
+    @Test
+    public void testPremiumAndBuybackRemainSeparateFromInterest() throws Exception
+    {
+        var received = UUID.randomUUID().toString();
+        var paid = UUID.randomUUID().toString();
+        var interest = UUID.randomUUID().toString();
+        var batch = """
+                        {"dryRun":true,"transactions":[
+                          {"uuid":"%s","type":"option-premium","account":"%s","date":"2026-03-01",
+                           "amount":{"value":100,"currency":"USD"},"note":"Example open"},
+                          {"uuid":"%s","type":"option-premium-charge","account":"%s","date":"2026-03-03",
+                           "amount":{"value":30,"currency":"USD"},"note":"Example close"},
+                          {"uuid":"%s","type":"interest","account":"%s","date":"2026-03-04",
+                           "amount":{"value":5,"currency":"USD"}},%s]}
+                        """.formatted(received, usd, paid, usd, interest, usd, fee());
+        var preview = call("pp_apply_transactions", "sample", batch, true, false);
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        var request = JsonParser.parseString(batch).getAsJsonObject();
+        request.addProperty("dryRun", false);
+        request.add("previewId", JsonParser.parseString(preview.split("\n", 2)[0]).getAsJsonObject().get("previewId"));
+        var result = call("pp_apply_transactions", "sample", request.toString(), true, false);
+        assertThat(result, containsString("\"created\":4"));
+
+        var file = tempFolder.newFile("premiums.portfolio");
+        ClientFactory.saveAs(client, file, null, EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
+        var reopened = ClientFactory.load(file, null, new NullProgressMonitor());
+        files.set(0, new FakeOpenFile(files.getFirst().getPath(), "sample", reopened));
+        assertThat(get(received).get("type").getAsString(), is("option-premium"));
+        assertThat(get(paid).get("type").getAsString(), is("option-premium-charge"));
+        assertThat(get(paid).getAsJsonObject("value").get("value").getAsInt(), is(-30));
+        assertThat(get(interest).get("type").getAsString(), is("interest"));
+        assertThat(get(feeId).get("type").getAsString(), is("fees"));
+        assertThat(reopened.getAccounts().get(1).getCurrentAmount(LocalDateTime.MAX), is(7275L));
+        call("pp_apply_transactions", "sample", request.toString(), true, true);
+        assertThat(reopened.getAllTransactions().size(), is(4));
+    }
+
     private JsonObject get(String uuid) throws Exception
     {
         return send(TRANSACTIONS + "/" + uuid, null, true, 200);

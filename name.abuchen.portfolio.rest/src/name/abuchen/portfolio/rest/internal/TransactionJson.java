@@ -107,6 +107,8 @@ final class TransactionJson
             {
                 case DEPOSIT -> "deposit";
                 case REMOVAL -> "removal";
+                case OPTION_PREMIUM -> "option-premium";
+                case OPTION_PREMIUM_CHARGE -> "option-premium-charge";
                 case INTEREST -> "interest";
                 case INTEREST_CHARGE -> "interest-charge";
                 case DIVIDENDS -> "dividends";

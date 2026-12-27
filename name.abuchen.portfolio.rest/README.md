@@ -88,6 +88,12 @@ exists. Same switch, same port, same tokens; there is nothing extra to install.
 The tools themselves — names, descriptions, `inputSchema`, annotations — are `mcp-tools.json` in
 this bundle. See [For contributors](#for-contributors) before editing a word of it.
 
+## Option premiums
+
+Use `option-premium` for received premiums and `option-premium-charge` for a buyback. Commissions
+are separate fee entries. The [compatibility notes](../docs/option-premiums.md) apply to API writes too.
+Never count a separate option trade and these cash entries for the same payment.
+
 ## Stored transactions
 
 This experimental extension supports the same file sharing, pairing and editing locks as instrument
